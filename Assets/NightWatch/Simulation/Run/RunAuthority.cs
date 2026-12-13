@@ -108,16 +108,28 @@ namespace NightWatch.Simulation
         {
             AdvanceClock(tick);
             CancelRepairs(); // No fresh host facts means continuous eligibility cannot be confirmed.
+            CancelInspections();
         }
 
-        private void AdvanceClock(long tick)
+        private void AdvanceClock(long tick, bool deferFinalStrike = false)
         {
             ValidateTick(tick);
-            currentTick = tick;
-            // At most four transitions: catch-up never drifts a scheduled boundary to the observed tick.
-            while (deadlineTick.HasValue && tick >= deadlineTick.Value)
+            // Merge phase and threat deadlines chronologically. Catch-up never applies later facts
+            // retroactively. Only strikes at the exact facts tick may be deferred for local precedence.
+            while (true)
             {
+                var threatTick = breaker.NextTick;
+                if (threatTick.HasValue && threatTick.Value <= tick &&
+                    (!deadlineTick.HasValue || threatTick.Value <= deadlineTick.Value))
+                {
+                    if (deferFinalStrike && threatTick.Value == tick && breaker.Stage != ThreatStage.Indoor) break;
+                    currentTick = threatTick.Value;
+                    ProcessBreakerDeadline(threatTick.Value);
+                    continue;
+                }
+                if (!deadlineTick.HasValue || tick < deadlineTick.Value) break;
                 var boundary = deadlineTick.Value;
+                currentTick = boundary;
                 switch (phase)
                 {
                     case RunPhase.Preparation:
@@ -134,16 +146,17 @@ namespace NightWatch.Simulation
                         break;
                 }
             }
+            currentTick = tick;
         }
 
         /// <summary>
-        /// B-local completion signal for a cleared resolution. Task 3/7 will own obligation lifecycle.
-        /// No obligations exist in this Module 1 seam, so the configured resolution cap also enters dawn.
+        /// B-local completion signal for a cleared resolution. An active Breaker blocks early dawn;
+        /// full-duration admission guarantees its natural end no later than the resolution cap.
         /// </summary>
         public bool Resolve(long tick)
         {
             AdvanceClock(tick);
-            if (phase != RunPhase.Resolution) return false;
+            if (phase != RunPhase.Resolution || breaker.Active) return false;
             EnterDawn(tick);
             return true;
         }
@@ -194,12 +207,23 @@ namespace NightWatch.Simulation
             phase = next;
             phaseEntryTick = tick;
             deadlineTick = tick + duration; // Start preflights the maximum cumulative deadline.
-            if (next == RunPhase.Dawn) CancelRepairs();
+            if (next == RunPhase.Defense)
+            {
+                defenseDeadline = deadlineTick;
+                resolutionDeadline = deadlineTick.Value + rules.ResolutionTicks;
+            }
+            if (next == RunPhase.Dawn)
+            {
+                CancelRepairs();
+                CancelInspections();
+            }
         }
 
         private void EnterDawn(long tick)
         {
             Enter(RunPhase.Dawn, tick, rules.DawnTicks);
+            if (breakerRules != null) trace.Add(tick, RunTraceKind.DawnEntered, 0, breaker.Id,
+                breaker.Target, entries[(int)breaker.Target].Segments, integrity);
             dawnResults.Add(new DawnResult(tick, integrity, rules.ContentVersion));
         }
 
@@ -210,6 +234,8 @@ namespace NightWatch.Simulation
             deadlineTick = null;
             outcome = result;
             CancelRepairs();
+            CancelInspections();
+            EndBreaker(ThreatEndReason.RunEnded, tick);
             terminalResults.Add(new TerminalResult(tick, result));
         }
     }

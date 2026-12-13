@@ -60,7 +60,8 @@ namespace NightWatch.Simulation
             var index = actor - 1;
             if (actionId <= latestRepairIds[index]) return false;
             latestRepairIds[index] = actionId; // Rejected identities cannot be replayed later either.
-            if (!RepairPhase || repairs[index]?.Status == ChannelStatus.Running || planks == 0 ||
+            if (!RepairPhase || repairs[index]?.Status == ChannelStatus.Running ||
+                inspections[index]?.Status == ChannelStatus.Running || planks == 0 ||
                 entries[(int)entry].Segments == EntryState.Capacity || !facts.Eligible(actor, entry)) return false;
             repairs[index] = new ActionChannel(actionId, tick, actionRules.RepairTicks);
             repairTargets[index] = entry;
@@ -83,7 +84,7 @@ namespace NightWatch.Simulation
         public void Step(long tick, RepairWorldFacts facts)
         {
             ValidateRepairFacts(tick, facts);
-            AdvanceClock(tick);
+            AdvanceClock(tick, true);
             foreach (var index in repairOrder)
             {
                 var channel = repairs[index];
@@ -94,9 +95,16 @@ namespace NightWatch.Simulation
                     continue;
                 }
                 if (!channel.IsDue(tick)) continue;
-                if (StockTransactions.TryRepair(ref planks, entries[(int)repairTargets[index]])) channel.Complete();
+                if (StockTransactions.TryRepair(ref planks, entries[(int)repairTargets[index]]))
+                {
+                    channel.Complete();
+                    if (breakerRules != null) trace.Add(tick, RunTraceKind.RepairCompleted, 0, breaker.Id,
+                        repairTargets[index], entries[(int)repairTargets[index]].Segments, integrity);
+                }
                 else channel.Cancel();
             }
+            CompleteInspections(tick, facts);
+            AdvanceClock(tick);
         }
 
         private void ValidateRepairFacts(long tick, RepairWorldFacts facts)

@@ -1,0 +1,11 @@
+{
+  "contentVersion": "mvp-breaker-v1-provisional",
+  "tickRate": 25,
+  "warningSeconds": 90,
+  "inspectionSeconds": 2,
+  "strikeIntervalSeconds": 3,
+  "maximumStrikes": 3,
+  "hazardSeconds": 20,
+  "breachIntegrityLoss": 10,
+  "urgentSeconds": 15
+}

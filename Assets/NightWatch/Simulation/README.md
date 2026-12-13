@@ -1,5 +1,9 @@
 # Module 1: provisional B-local phase reducer
 
+For the current single-Breaker extension, integration APIs and cue examples, see
+[Module 3 handoff](Module3-Handoff.md). Earlier module descriptions below document their
+original scope; Module 3 connects the obligation lifecycle to the phase reducer.
+
 This is pure C# gameplay logic for one night, not an implementation of Developer A's
 `IRunAuthority`. No shared contract types, player IDs, transport, Steam or Unity objects are
 defined here. Developer A's draft contracts do not yet specify the ready/start handoff.
