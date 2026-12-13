@@ -106,6 +106,7 @@ namespace NightWatch.Simulation
             if (stockRules != null ? !TryRetireAction(actor, actionId) : actionId <= latestInspectionIds[index]) return false;
             latestInspectionIds[index] = actionId;
             if (breaker.Stage != ThreatStage.Warning || target != breaker.Target ||
+                !ActorAvailable(index) || ReviveBusy(index) ||
                 inspections[index]?.Status == ChannelStatus.Running || repairs[index]?.Status == ChannelStatus.Running || EconomyBusy(index) ||
                 !facts.Eligible(actor, target)) return false;
             inspections[index] = new ActionChannel(actionId, tick, breakerRules.InspectionTicks);
@@ -143,6 +144,7 @@ namespace NightWatch.Simulation
                 if (channel?.Status != ChannelStatus.Running) continue;
                 // A tell ceases to be inspectable at attack start, including a tied completion.
                 if (breaker.Stage != ThreatStage.Warning || tick >= breaker.AttackTick ||
+                    !ActorAvailable(i) ||
                     !RepairPhase || !facts.Eligible(i + 1, breaker.Target))
                 {
                     channel.Cancel();
@@ -188,7 +190,7 @@ namespace NightWatch.Simulation
                 breaker.HazardDeadlineTick = checked(tick + breakerRules.HazardTicks);
                 integrity = Math.Max(0, integrity - breakerRules.BreachIntegrityLoss);
                 EmitThreat(ThreatEventKind.Breach, RunTraceKind.Breach, tick);
-                if (integrity == 0) End(NightOutcome.IntegrityDepleted, tick);
+                if (integrity == 0) End(NightOutcome.IntegrityDepleted, tick, 0, breaker.Id);
             }
             else if (breaker.Strikes >= breakerRules.MaximumStrikes) EndBreaker(ThreatEndReason.Retreated, tick);
             else breaker.NextStrikeTick = checked(tick + breakerRules.StrikeIntervalTicks);

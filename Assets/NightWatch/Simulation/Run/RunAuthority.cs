@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NightWatch.Simulation
 {
     public enum RunPhase { Ready, Preparation, Defense, Resolution, Dawn, Terminal }
-    public enum NightOutcome { None, NightCompleted, IntegrityDepleted, Interrupted }
+    public enum NightOutcome { None, NightCompleted, IntegrityDepleted, Interrupted, AllConnectedDown }
 
     /// <summary>B-local value projection; this is not Developer A's RunSnapshot contract.</summary>
     public readonly struct PhaseState
@@ -47,10 +47,14 @@ namespace NightWatch.Simulation
         public long Tick { get; }
         public NightOutcome Outcome { get; }
 
-        internal TerminalResult(long tick, NightOutcome outcome)
+        public int CauseActor { get; }
+        public long CauseObligationId { get; }
+        internal TerminalResult(long tick, NightOutcome outcome, int causeActor = 0, long causeObligationId = 0)
         {
             Tick = tick;
             Outcome = outcome;
+            CauseActor = causeActor;
+            CauseObligationId = causeObligationId;
         }
     }
 
@@ -111,9 +115,10 @@ namespace NightWatch.Simulation
             CancelRepairs(); // No fresh host facts means continuous eligibility cannot be confirmed.
             CancelInspections();
             CancelEconomy();
+            CancelRevives();
         }
 
-        private void AdvanceClock(long tick, bool deferFinalStrike = false)
+        private void AdvanceClock(long tick, bool deferFinalStrike = false, bool deferFinalPhase = false)
         {
             ValidateTick(tick);
             // Merge phase and threat deadlines chronologically. Catch-up never applies later facts
@@ -121,6 +126,16 @@ namespace NightWatch.Simulation
             while (true)
             {
                 var threatTick = breaker.NextTick;
+                var relocationTick = NextRelocationTick();
+                if (relocationTick.HasValue && relocationTick.Value <= tick &&
+                    (!threatTick.HasValue || relocationTick.Value <= threatTick.Value) &&
+                    (!deadlineTick.HasValue || relocationTick.Value <= deadlineTick.Value))
+                {
+                    AdvanceEconomyClock(relocationTick.Value);
+                    currentTick = relocationTick.Value;
+                    RelocateDuePlayers(currentTick);
+                    continue;
+                }
                 if (threatTick.HasValue && threatTick.Value <= tick &&
                     (!deadlineTick.HasValue || threatTick.Value <= deadlineTick.Value))
                 {
@@ -130,7 +145,8 @@ namespace NightWatch.Simulation
                     ProcessBreakerDeadline(threatTick.Value);
                     continue;
                 }
-                if (!deadlineTick.HasValue || tick < deadlineTick.Value) break;
+                if (!deadlineTick.HasValue || tick < deadlineTick.Value ||
+                    (deferFinalPhase && tick == deadlineTick.Value)) break;
                 var boundary = deadlineTick.Value;
                 AdvanceEconomyClock(boundary);
                 currentTick = boundary;
@@ -170,11 +186,15 @@ namespace NightWatch.Simulation
         public bool ApplyIntegrityLoss(int amount, long tick)
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));
-            AdvanceClock(tick);
+            AdvanceClock(tick, false, recoveryRules != null);
             if (phase != RunPhase.Preparation && phase != RunPhase.Defense && phase != RunPhase.Resolution)
+            {
+                AdvanceClock(tick);
                 return false;
+            }
             integrity = amount >= integrity ? 0 : integrity - amount;
             if (integrity == 0) End(NightOutcome.IntegrityDepleted, tick);
+            AdvanceClock(tick);
             return true;
         }
 
@@ -222,6 +242,7 @@ namespace NightWatch.Simulation
                 CancelRepairs();
                 CancelInspections();
                 CancelEconomy();
+                CancelRevives();
             }
         }
 
@@ -233,8 +254,9 @@ namespace NightWatch.Simulation
             dawnResults.Add(new DawnResult(tick, integrity, rules.ContentVersion));
         }
 
-        private void End(NightOutcome result, long tick)
+        private void End(NightOutcome result, long tick, int causeActor = 0, long causeObligationId = 0)
         {
+            if (phase == RunPhase.Terminal) return;
             phase = RunPhase.Terminal;
             phaseEntryTick = tick;
             deadlineTick = null;
@@ -242,8 +264,9 @@ namespace NightWatch.Simulation
             CancelRepairs();
             CancelInspections();
             CancelEconomy();
+            CancelRevives();
             EndBreaker(ThreatEndReason.RunEnded, tick);
-            terminalResults.Add(new TerminalResult(tick, result));
+            terminalResults.Add(new TerminalResult(tick, result, causeActor, causeObligationId));
         }
     }
 }

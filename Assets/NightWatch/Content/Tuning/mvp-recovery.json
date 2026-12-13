@@ -1,0 +1,10 @@
+{
+  "contentVersion": "mvp-recovery-1",
+  "tickRate": 25,
+  "initialHealth": 2,
+  "hitImmunitySeconds": 3,
+  "reviveSeconds": 4,
+  "reviveHealth": 1,
+  "reviveImmunitySeconds": 5,
+  "relocationSeconds": 45
+}

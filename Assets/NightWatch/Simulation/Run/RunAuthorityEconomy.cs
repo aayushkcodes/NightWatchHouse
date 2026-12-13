@@ -62,7 +62,7 @@ namespace NightWatch.Simulation
         }
 
         private bool EconomyBusy(int index) => economyChannels[index]?.Status == ChannelStatus.Running;
-        private bool ActorBusy(int index) => EconomyBusy(index) ||
+        private bool ActorBusy(int index) => EconomyBusy(index) || ReviveBusy(index) ||
             repairs[index]?.Status == ChannelStatus.Running || inspections[index]?.Status == ChannelStatus.Running;
 
         private void ValidateEconomyFacts(long tick, EconomyWorldFacts facts)
@@ -86,7 +86,7 @@ namespace NightWatch.Simulation
             AdvanceClock(tick);
             if (!TryRetireAction(command.Actor, command.LogicalId)) return false;
             var index = command.Actor - 1;
-            if (!RepairPhase || !facts.Eligible(command) || ActorBusy(index)) return false;
+            if (!RepairPhase || !ActorAvailable(index) || !facts.Eligible(command) || ActorBusy(index)) return false;
             if (!channelAction) return ApplyInstantEconomy(command);
             if (!CanCompleteEconomy(command)) return false;
             economyChannels[index] = new ActionChannel(command.LogicalId, tick, stockRules.ChannelTicks);
@@ -166,7 +166,7 @@ namespace NightWatch.Simulation
                 var channel = economyChannels[index];
                 if (channel.Status != ChannelStatus.Running) continue;
                 var command = economyCommands[index];
-                if (!RepairPhase || facts == null || !facts.Eligible(command)) { channel.Cancel(); continue; }
+                if (!RepairPhase || !ActorAvailable(index) || facts == null || !facts.Eligible(command)) { channel.Cancel(); continue; }
                 if (!channel.IsDue(tick)) continue;
                 if (!CanCompleteEconomy(command)) { channel.Cancel(); continue; }
                 var inventory = inventories[index];

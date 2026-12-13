@@ -61,7 +61,7 @@ namespace NightWatch.Simulation
             var index = actor - 1;
             if (stockRules != null ? !TryRetireAction(actor, actionId) : actionId <= latestRepairIds[index]) return false;
             latestRepairIds[index] = actionId; // Rejected identities cannot be replayed later either.
-            if (!RepairPhase || repairs[index]?.Status == ChannelStatus.Running ||
+            if (!RepairPhase || !ActorAvailable(index) || ReviveBusy(index) || repairs[index]?.Status == ChannelStatus.Running ||
                 inspections[index]?.Status == ChannelStatus.Running || EconomyBusy(index) || !HasRepairPlank(actor) ||
                 entries[(int)entry].Segments == EntryState.Capacity || !facts.Eligible(actor, entry)) return false;
             repairs[index] = new ActionChannel(actionId, tick, actionRules.RepairTicks);
@@ -90,7 +90,7 @@ namespace NightWatch.Simulation
             StepWithFacts(tick, facts, economyFacts);
         }
 
-        private void StepWithFacts(long tick, RepairWorldFacts facts, EconomyWorldFacts economyFacts)
+        private void StepWithFacts(long tick, RepairWorldFacts facts, EconomyWorldFacts economyFacts, RecoveryWorldFacts recoveryFacts = null)
         {
             ValidateRepairFacts(tick, facts);
             AdvanceClock(tick, true);
@@ -98,7 +98,7 @@ namespace NightWatch.Simulation
             {
                 var channel = repairs[index];
                 if (channel.Status != ChannelStatus.Running) continue;
-                if (!RepairPhase || !facts.Eligible(index + 1, repairTargets[index]))
+                if (!RepairPhase || !ActorAvailable(index) || !facts.Eligible(index + 1, repairTargets[index]))
                 {
                     channel.Cancel();
                     continue;
@@ -114,6 +114,7 @@ namespace NightWatch.Simulation
             }
             CompleteInspections(tick, facts);
             CompleteEconomy(tick, economyFacts);
+            CompleteRevives(tick, recoveryFacts);
             AdvanceClock(tick);
         }
 

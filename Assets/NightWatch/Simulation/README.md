@@ -1,5 +1,9 @@
 # Module 1: provisional B-local phase reducer
 
+Current health/rescue integration and loss ordering are documented in
+[Module 5 handoff](Module5-Handoff.md). Module 5 opts into health alongside Module 4's
+inventory authority; it retains the single-night boundary and defers roster/dawn lifecycle.
+
 For the current single-Breaker extension, integration APIs and cue examples, see
 [Module 3 handoff](Module3-Handoff.md). Earlier module descriptions below document their
 original scope; Module 3 connects the obligation lifecycle to the phase reducer.
