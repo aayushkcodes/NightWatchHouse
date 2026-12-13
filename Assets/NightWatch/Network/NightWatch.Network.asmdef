@@ -1,0 +1,11 @@
+{
+  "name": "NightWatch.Network",
+  "rootNamespace": "NightWatch.Network",
+  "references": [
+    "NightWatch.Contracts"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "noEngineReferences": false
+}

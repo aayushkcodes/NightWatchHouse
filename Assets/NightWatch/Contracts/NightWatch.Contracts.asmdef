@@ -1,0 +1,9 @@
+{
+  "name": "NightWatch.Contracts",
+  "rootNamespace": "NightWatch.Contracts",
+  "references": [],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "noEngineReferences": true
+}

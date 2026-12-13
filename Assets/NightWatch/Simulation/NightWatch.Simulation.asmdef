@@ -1,0 +1,11 @@
+{
+  "name": "NightWatch.Simulation",
+  "rootNamespace": "NightWatch.Simulation",
+  "references": [
+    "NightWatch.Contracts"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "noEngineReferences": true
+}

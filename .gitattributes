@@ -1,5 +1,23 @@
 * text=auto
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.cs text eol=lf
+*.asmdef text eol=lf
+*.asmref text eol=lf
 *.meta text eol=lf
 *.unity text eol=lf
 *.prefab text eol=lf
-# Add agreed Git LFS patterns before committing large binary assets.
+*.asset text=auto eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+# Install Git LFS before adding these assets; keep their .meta files as text.
+*.[fF][bB][xX] filter=lfs diff=lfs merge=lfs -text
+*.[pP][nN][gG] filter=lfs diff=lfs merge=lfs -text
+*.[wW][aA][vV] filter=lfs diff=lfs merge=lfs -text
+*.[oO][gG][gG] filter=lfs diff=lfs merge=lfs -text
+*.[pP][sS][dD] filter=lfs diff=lfs merge=lfs -text
+*.[eE][xX][rR] filter=lfs diff=lfs merge=lfs -text

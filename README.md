@@ -1,103 +1,102 @@
 # Night Watch House
 
-A first-person co-op horror game by **NightWatch House Development Studio**, planned for **2–4 players on Steam for Windows**.
+Four-player Steam co-op horror for Windows, by **NightWatch House Development Studio**.
+The existing design describes sessions of 2–4 players. This kickoff supplies the
+shared C# boundaries and fixtures so Developers B and C can begin independently.
 
-Read the warning, identify the threatened entry, and coordinate your defense. Players work together to repair barricades, manage shared supplies, contain intruders, and revive teammates through a night in the house.
+**Stack:** Unity 6.3 LTS, C#, URP. The existing project pins Editor **6000.3.29f1**,
+URP **17.3.0**, Input System **1.20.1**, and Test Framework **1.6.0**. Package and
+project settings files were already present locally and are preserved. No packages
+were added. Multiplayer Center is part of that existing template; transport,
+Steam, Netcode and voice integration remain the next spike.
 
-## Development status
-
-This repository currently contains the project scaffold and design documentation. Gameplay code, playable scenes, package manifests, build automation, and automated tests have not been added yet. Empty directories use `.gitkeep` files to preserve the planned structure.
-
-The team has three developer tracks. The architecture plan supersedes the original solo-developer staffing estimate in the SRS. Gameplay timings, balance figures, and playtest thresholds remain targets to validate during prototyping.
-
-## Planned game scope
-
-| Area | MVP | v1 expansion |
-| --- | --- | --- |
-| Progression | Three nights in one cottage | Seven nights and a final boss sequence |
-| Threats | Breaker and Crawler, plus a harmless flickering-lamp anomaly | Ghost, Mimic, and Whisperer |
-| Defense | Four entries: window, front door, vent, and cellar hatch | Persistent house damage from night 4 |
-| Resources | Barricades, traps, flashlight, shared stash, and nightly stock resets | Scavenging, salt, fuel, and persistent supplies |
-| Players | Shared baseline abilities and teammate revives | Four optional specialist abilities |
-| Communication | Proximity voice, captions, location pings, and contextual calls | Powered radio stations |
-| Session | Invite-only Steam play and same-session reconnect | Additional validated maps |
-
-The core loop is **prepare → inspect warnings → coordinate → defend → recover → dawn**. Threat warnings must allow a feasible response, and actionable audio cues must have readable visual or text equivalents. Player voice does not attract enemies.
-
-Solo play, checkpoint saves, and host migration are outside the baseline scope. Host departure ends the session.
-
-## Getting started
-
-Clone the repository if you do not already have a local checkout:
+## Start here
 
 ```powershell
-git clone https://github.com/aayushkcodes/NightWatchHouse.git
-cd NightWatchHouse
+cd C:\gitwork\NightWatchHouse
+git switch dev-a/bootstrap
+git lfs install
+git lfs pull
 ```
 
-Before implementing a task, read:
+Open this checkout in Unity Hub with the pinned Editor. Keep new/imported `.meta`
+files together with their assets. Git LFS tracks FBX, PNG, WAV, OGG, PSD and EXR
+(case-insensitively); run `git lfs install` before adding binaries. No LFS history
+migration is included. Generated caches, builds and test output are ignored.
 
-1. [Agent and contributor instructions](AGENTS.md)
-2. [Revised software requirements specification](docs/specs/SRS_Night_Watch_House_Co-op_Horror_Game_Revised.md)
-3. [Architecture and three-developer work scope](docs/architecture/Night_Watch_House_Architecture_and_Team_Scope.md)
+Read the [contributor rules](AGENTS.md), [contract proposal](docs/architecture/CONTRACTS.md),
+[SRS](docs/specs/SRS_Night_Watch_House_Co-op_Horror_Game_Revised.md), and
+[team architecture](docs/architecture/Night_Watch_House_Architecture_and_Team_Scope.md).
+The older architecture calls the stack a candidate; this bootstrap preserves the
+current local pins and does not claim the multiplayer spike has passed.
 
-### Engine, builds, and tests
-
-The proposed stack is **Unity 6.3 LTS, C#, URP, and Input System**, with Netcode for GameObjects over a SteamNetworkingSockets adapter and Steam Voice. This is a candidate stack; the editor and package versions are not pinned yet.
-
-The first multiplayer prototype must validate Steam invites and cold-launch join, a host-authoritative interaction, reconnect with preserved state, proximity voice and mute, and a repeatable Windows build on two PCs with separate Steam accounts and networks.
-
-Build, editor setup, and test commands will be documented here after that prototype passes and the team pins the stack. The current scaffold has no runnable build or test commands.
-
-## Repository structure
+## Scaffold and ownership
 
 ```text
 Assets/NightWatch/
-  Bootstrap/       Application startup and shared composition
-  Contracts/       Shared IDs, commands, snapshots, and events
-  Fixtures/        Fake authority/client data for independent development
-  Network/         Steam sessions, replication, roster, and voice
-  Simulation/      Run rules, threats, economy, recovery, and diagnostics
-  World/           Cottage geometry, interactables, and test scenes
-  Presentation/    Controls, HUD, cues, audio, and onboarding
-  Content/
-    Tuning/        Night, threat, and resource definitions
-    Maps/          Map identifiers and measured routes
-  Tests/
-    EditMode/      Planned contract and simulation tests
-    PlayMode/      Planned integration and presentation tests
-Packages/          Placeholder for package configuration
-ProjectSettings/   Placeholder for editor and project settings
-.github/workflows/ Placeholder for CI workflows
-docs/
-  specs/           Gameplay requirements and acceptance criteria
-  architecture/    System design and team ownership
-  playtests/       Route measurements and playtest evidence
+  Bootstrap/                           A: composition (no startup code yet)
+  Contracts/                           A, reviewed by B/C: plain C# proposal
+  Fixtures/                            A, reviewed by B/C: scripted authority/client
+  Network/{Steam,Replication,Roster,Voice}/  A: placeholders
+  Simulation/{Run,Threats,Interactions,Economy,Recovery,Diagnostics}/  B
+  World/{Cottage,Interactables,TestScenes}/  C
+  Presentation/{Player,HUD,Cues,Audio,Onboarding}/  C
+  Content/{Tuning,Maps}/                B/C
+  Tests/{EditMode,PlayMode}/            per-layer assembly definitions
+Packages/                              A: existing manifest and lockfile
+ProjectSettings/                       A: existing Unity settings
+.github/workflows/                     A: disabled CI skeleton
+docs/{specs,architecture,playtests}/    existing design and handoff evidence
 ```
 
-The planned simulation stays independent of Unity and Steam. Networking validates player intents and delivers authoritative state; presentation renders that state. `Bootstrap` composes the layers.
+Contracts and Simulation use `noEngineReferences`; Simulation depends only on
+Contracts. Network, World and Presentation each depend on Contracts. Fixtures
+also depends only on Contracts. Bootstrap explicitly references all runtime layers.
+Each layer has separate EditMode/PlayMode test assemblies. Only Contracts and
+Fixtures have test bodies so far; the other layers are placeholders.
 
-## Team ownership and contribution
+## Use the fixture
 
-| Track | Ownership |
-| --- | --- |
-| Developer A | Bootstrap, networking, Unity settings, packages, and CI; maintains shared contracts and fixtures with B and C |
-| Developer B | Gameplay simulation, tuning data, and simulation tests |
-| Developer C | World, presentation, map content, route measurements, and playtest documentation |
+This plain C# example requires only Contracts and Fixtures (Bootstrap can compose
+it). C's actual presentation assembly continues to depend only on Contracts.
 
-- Work on separate branches and use separate test scenes; Developer A maintains the shared bootstrap scene.
-- Coordinate shared contract changes with affected owners and update the fixtures together.
-- Keep Unity-generated `.meta` files with their assets.
-- Agree Git LFS patterns before committing large binary assets; LFS patterns are not configured yet.
-- Include the relevant issue, commit, interface changes, and validation results in each pull request or handoff.
-- Each developer owns tests for their track. Follow the pinned engine and test commands once recorded by the team.
+```csharp
+var player = new NightWatch.Contracts.PlayerId("fixture-player");
+var authority = new NightWatch.Fixtures.FakeRunAuthority(System.Guid.NewGuid(), 0);
+var session = new NightWatch.Fixtures.FixtureSession(authority);
+NightWatch.Contracts.IRunClient client = session.CreateClient(player);
+using (client.Subscribe(cue => { /* update public cue views */ }))
+{
+    client.SendAction(new NightWatch.Contracts.CommandEnvelope(
+        NightWatch.Contracts.ContractVersion.Current, authority.RunId, authority.Epoch,
+        1, "Fixture.Ping", NightWatch.Contracts.InitialAnchors.Window,
+        new System.Collections.Generic.Dictionary<string, string>()));
+    session.Step(1, new NightWatch.Contracts.WorldFacts(1,
+        System.Array.Empty<NightWatch.Contracts.PoseFact>(),
+        System.Array.Empty<NightWatch.Contracts.ReachFact>(),
+        System.Array.Empty<NightWatch.Contracts.ContactFact>()));
+    var view = client.ReadSnapshot();
+}
+```
 
-## Next milestones
+Supply `FixtureFrame` objects to script phase/deadline, integrity, entries, stash,
+threats, private views and cues. The fake acknowledges intents and preserves order;
+it implements no repairs, damage, stock, threat scheduling, reconnect timers or
+permission checks. Treat every `Fixture.*` key as test-only. FixtureSession drains
+once and fans out events; clients must not drain the authority themselves.
 
-1. Validate the Steam networking prototype and pin the engine and package versions.
-2. Integrate a two-player slice with one readable Breaker warning, repair, breach, and recovery loop.
-3. Validate two- and four-player sessions, latency, reconnect, voice, and measured travel routes.
-4. Complete the three-night MVP and evaluate the SRS acceptance criteria with 2-, 3-, and 4-player groups.
-5. Expand into v1 systems after the MVP gates pass.
+## Tests and build status
 
-See the [architecture plan](docs/architecture/Night_Watch_House_Architecture_and_Team_Scope.md) for handoffs and the [SRS](docs/specs/SRS_Night_Watch_House_Co-op_Horror_Game_Revised.md) for detailed rules and acceptance criteria.
+[AGENTS.md](AGENTS.md#verification-and-commands) contains exact Unity batch commands.
+Use Test Runner > EditMode for the Contracts/Fixtures suites. They cover duplicate
+and out-of-order admission, stream checks, roster order, recipient filtering,
+monotonic publication, immutable inputs and multi-client subscriptions.
+
+Scratch .NET validation and handoff evidence are recorded in
+[BOOTSTRAP_HANDOFF.md](docs/architecture/BOOTSTRAP_HANDOFF.md). **Unity compilation,
+Unity test discovery/execution, PlayMode and Windows builds remain unverified.**
+The CI jobs are deliberately skipped, with no secrets or activation configured.
+
+A next implements the approved networking spike; B supplies the real fixed-step
+simulation; C supplies world/presentation and measured MapRouteRow evidence.
+No gameplay acceptance or network readiness is implied by this scaffold.

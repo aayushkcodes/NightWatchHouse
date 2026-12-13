@@ -1,3 +1,4 @@
+# Unity-generated caches and local state
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
@@ -6,10 +7,35 @@
 /[Bb]uild/
 /[Bb]uilds/
 /[Tt]est[Rr]esults/
+/Artifacts/
+/MemoryCaptures/
+/Recordings/
 /.vs/
+/.idea/
 *.csproj
 *.sln
 *.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.opendb
+*.VC.db
+*.pdb
+*.mdb
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+*.apk
+*.aab
+*.unitypackage
+*.app
+.DS_Store
+Thumbs.db
+# Never ignore Assets/**/*.meta or the project package lockfile.
 steam_appid.txt
 .env
 .env.*
+!.env.example
+/graphify-out/

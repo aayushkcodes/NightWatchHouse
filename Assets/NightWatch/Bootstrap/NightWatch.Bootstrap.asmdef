@@ -1,0 +1,16 @@
+{
+  "name": "NightWatch.Bootstrap",
+  "rootNamespace": "NightWatch.Bootstrap",
+  "references": [
+    "NightWatch.Contracts",
+    "NightWatch.Simulation",
+    "NightWatch.Presentation",
+    "NightWatch.Network",
+    "NightWatch.World",
+    "NightWatch.Fixtures"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "noEngineReferences": false
+}
