@@ -42,8 +42,11 @@ function Confirm-PackagePins {
 }
 function Confirm-TrackedClean {
     param([string]$At)
-    $dirty = @(Invoke-CheckedGit -At $At -GitArgs @('status','--porcelain','--untracked-files=no'))
-    if ($dirty.Count -ne 0) { throw "Verification changed tracked files: $($dirty -join '; ')" }
+    # Unity emits LF even when core.autocrlf checked out CRLF. Compare repository-
+    # normalized content, including the index separately so staged edits cannot
+    # be hidden by an unstaged restoration of HEAD. Any Git error also fails.
+    Invoke-CheckedGit -At $At -GitArgs @('diff','--cached','--quiet','HEAD','--') | Out-Null
+    Invoke-CheckedGit -At $At -GitArgs @('diff','--quiet','HEAD','--') | Out-Null
 }
 
 $branch = Invoke-CheckedGit -At $repo -GitArgs @('branch','--show-current')
