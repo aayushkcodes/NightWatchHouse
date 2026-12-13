@@ -56,6 +56,8 @@ The entry is `NightWatch.Bootstrap.Editor.WindowsBuildEntry.BuildWindows`. It ch
 
 The runner saves logs, NUnit XML, configuration JSON, player results and `handoff.json` outside the repository. Its positive result is still followed by an independent branch review before the PR is opened. Any fix after that candidate needs a new exact-SHA verification.
 
+Use a short checkout path on Windows (for example `C:\src\NightWatchHouse`). Unity's managed shader importers can fail on package paths at the Windows path-length limit. The runner uses a short disposable verification path and rejects asset-import exceptions even if the Editor exits zero; a completed Editor process alone does not prove a clean import.
+
 `-UseExistingResolvedPackages` resumes after a verified package-resolution stage, validating both root manifest/lock pins and the Editor version before configuration. Package/configuration/report/build phases require their own completion markers and process exit0; tests require complete NUnit results. Unity's generic shutdown wording is not a success criterion because it differs for `EditorApplication.Exit(0)`.
 
 If a failed batch run leaves `Temp/UnityLockfile`, first save and close that checkout. The optional `-ConfirmProjectClosed` switch then permits a read-only exclusive-handle probe: a held or unreadable marker still blocks launch. A free marker is left intact for Unity's own startup logic. The tooling never deletes lock files or terminates a user's Editor.

@@ -12,9 +12,11 @@ $seed = [IO.Path]::GetFullPath($SeedProject)
 $evidence = [IO.Path]::GetFullPath($EvidenceRoot)
 $runId = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
 $run = Join-Path $evidence ('nightwatch-setup-' + $runId)
-$scratch = Join-Path (Split-Path $repo -Parent) ('nightwatch-setup-' + $runId)
+# Unity's managed shader importers can fail at MAX_PATH even when the native
+# Editor exits zero. Keep disposable checkout paths short, independently of logs.
+$scratch = Join-Path (Split-Path $repo -Parent) ('nv-' + [Guid]::NewGuid().ToString('N').Substring(0,12))
 $packageHost = Join-Path $scratch 'package-host'
-$verification = Join-Path $scratch 'clean-checkout'
+$verification = Join-Path $scratch 'p'
 New-Item -ItemType Directory -Path $run -Force | Out-Null
 New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 

@@ -23,7 +23,7 @@ function Invoke-NightWatchUnity {
     $process.Refresh()
     if (-not (Test-Path -LiteralPath $Log)) { throw "Unity produced no log: $Log" }
     $text = Get-Content -LiteralPath $Log -Raw
-    if ($process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($text) -or $text -match 'error CS\d+|Compilation failed|Error resolving packages|Failed to resolve packages|No valid Unity Editor license found|Could not establish a connection with the Unity Package Manager') {
+    if ($process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($text) -or $text -match 'error CS\d+|Compilation failed|Error resolving packages|Failed to resolve packages|Asset import failed|DirectoryNotFoundException|Host type is not matching any asset type|No valid Unity Editor license found|Could not establish a connection with the Unity Package Manager') {
         throw "Unity failed (exit $($process.ExitCode)); inspect $Log"
     }
     # EditorApplication.Exit(0) does not consistently emit Unity's generic
