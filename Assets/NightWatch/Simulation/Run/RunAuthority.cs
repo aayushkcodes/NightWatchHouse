@@ -89,7 +89,8 @@ namespace NightWatch.Simulation
                 throw new ArgumentOutOfRangeException(nameof(tick), "The complete night must fit in the logical clock.");
 
             AdvanceClock(tick);
-            if (phase != RunPhase.Ready || readyPlayers < 2 || readyPlayers > 4) return false;
+            if (phase != RunPhase.Ready || readyPlayers < 2 || readyPlayers > 4 ||
+                (stockRules != null && readyPlayers != economyPlayers)) return false;
             Enter(RunPhase.Preparation, tick, rules.PreparationTicks);
             return true;
         }
@@ -109,6 +110,7 @@ namespace NightWatch.Simulation
             AdvanceClock(tick);
             CancelRepairs(); // No fresh host facts means continuous eligibility cannot be confirmed.
             CancelInspections();
+            CancelEconomy();
         }
 
         private void AdvanceClock(long tick, bool deferFinalStrike = false)
@@ -123,12 +125,14 @@ namespace NightWatch.Simulation
                     (!deadlineTick.HasValue || threatTick.Value <= deadlineTick.Value))
                 {
                     if (deferFinalStrike && threatTick.Value == tick && breaker.Stage != ThreatStage.Indoor) break;
+                    AdvanceEconomyClock(threatTick.Value);
                     currentTick = threatTick.Value;
                     ProcessBreakerDeadline(threatTick.Value);
                     continue;
                 }
                 if (!deadlineTick.HasValue || tick < deadlineTick.Value) break;
                 var boundary = deadlineTick.Value;
+                AdvanceEconomyClock(boundary);
                 currentTick = boundary;
                 switch (phase)
                 {
@@ -146,6 +150,7 @@ namespace NightWatch.Simulation
                         break;
                 }
             }
+            AdvanceEconomyClock(tick);
             currentTick = tick;
         }
 
@@ -216,6 +221,7 @@ namespace NightWatch.Simulation
             {
                 CancelRepairs();
                 CancelInspections();
+                CancelEconomy();
             }
         }
 
@@ -235,6 +241,7 @@ namespace NightWatch.Simulation
             outcome = result;
             CancelRepairs();
             CancelInspections();
+            CancelEconomy();
             EndBreaker(ThreatEndReason.RunEnded, tick);
             terminalResults.Add(new TerminalResult(tick, result));
         }

@@ -1,0 +1,19 @@
+{
+  "contentVersion": "mvp-stock-0.1",
+  "tickRate": 25,
+  "channelSeconds": 2,
+  "batterySeconds": 360,
+  "plankCap": 4,
+  "otherCap": 2,
+  "allocations": [
+    { "players": 2, "night": 1, "planks": 8, "traps": 2, "bandages": 3, "batteries": 2 },
+    { "players": 2, "night": 2, "planks": 7, "traps": 2, "bandages": 3, "batteries": 2 },
+    { "players": 2, "night": 3, "planks": 6, "traps": 2, "bandages": 3, "batteries": 2 },
+    { "players": 3, "night": 1, "planks": 10, "traps": 3, "bandages": 4, "batteries": 3 },
+    { "players": 3, "night": 2, "planks": 9, "traps": 3, "bandages": 4, "batteries": 3 },
+    { "players": 3, "night": 3, "planks": 8, "traps": 3, "bandages": 4, "batteries": 3 },
+    { "players": 4, "night": 1, "planks": 12, "traps": 4, "bandages": 5, "batteries": 4 },
+    { "players": 4, "night": 2, "planks": 11, "traps": 4, "bandages": 5, "batteries": 4 },
+    { "players": 4, "night": 3, "planks": 10, "traps": 4, "bandages": 5, "batteries": 4 }
+  ]
+}

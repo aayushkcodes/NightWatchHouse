@@ -95,6 +95,7 @@ namespace NightWatch.Simulation
         public bool TryStartInspection(int actor, long actionId, EntryId target, long tick, RepairWorldFacts facts)
         {
             ValidateActor(actor);
+            if (stockRules != null) RequireEconomyActor(actor);
             EntryState.Validate(target);
             if (actionId <= 0) throw new ArgumentOutOfRangeException(nameof(actionId));
             ValidateRepairFacts(tick, facts);
@@ -102,10 +103,10 @@ namespace NightWatch.Simulation
             if (tick > long.MaxValue - breakerRules.InspectionTicks) throw new ArgumentOutOfRangeException(nameof(tick));
             AdvanceClock(tick);
             var index = actor - 1;
-            if (actionId <= latestInspectionIds[index]) return false;
+            if (stockRules != null ? !TryRetireAction(actor, actionId) : actionId <= latestInspectionIds[index]) return false;
             latestInspectionIds[index] = actionId;
             if (breaker.Stage != ThreatStage.Warning || target != breaker.Target ||
-                inspections[index]?.Status == ChannelStatus.Running || repairs[index]?.Status == ChannelStatus.Running ||
+                inspections[index]?.Status == ChannelStatus.Running || repairs[index]?.Status == ChannelStatus.Running || EconomyBusy(index) ||
                 !facts.Eligible(actor, target)) return false;
             inspections[index] = new ActionChannel(actionId, tick, breakerRules.InspectionTicks);
             return true;
@@ -129,7 +130,7 @@ namespace NightWatch.Simulation
         public bool TryContainBreaker(long obligationId, bool hostValidated, long tick)
         {
             AdvanceClock(tick);
-            if (!hostValidated || breaker.Id != obligationId || breaker.Stage != ThreatStage.Indoor) return false;
+            if (stockRules != null || !hostValidated || breaker.Id != obligationId || breaker.Stage != ThreatStage.Indoor) return false;
             EndBreaker(ThreatEndReason.Contained, tick);
             return true;
         }

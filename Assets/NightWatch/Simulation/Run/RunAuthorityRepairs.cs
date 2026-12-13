@@ -51,6 +51,7 @@ namespace NightWatch.Simulation
         public bool TryStartRepair(int actor, long actionId, EntryId entry, long tick, RepairWorldFacts facts)
         {
             ValidateActor(actor);
+            if (stockRules != null) RequireEconomyActor(actor);
             EntryState.Validate(entry);
             if (actionId <= 0) throw new ArgumentOutOfRangeException(nameof(actionId));
             ValidateRepairFacts(tick, facts);
@@ -58,10 +59,10 @@ namespace NightWatch.Simulation
             if (tick > long.MaxValue - actionRules.RepairTicks) throw new ArgumentOutOfRangeException(nameof(tick));
             AdvanceClock(tick);
             var index = actor - 1;
-            if (actionId <= latestRepairIds[index]) return false;
+            if (stockRules != null ? !TryRetireAction(actor, actionId) : actionId <= latestRepairIds[index]) return false;
             latestRepairIds[index] = actionId; // Rejected identities cannot be replayed later either.
             if (!RepairPhase || repairs[index]?.Status == ChannelStatus.Running ||
-                inspections[index]?.Status == ChannelStatus.Running || planks == 0 ||
+                inspections[index]?.Status == ChannelStatus.Running || EconomyBusy(index) || !HasRepairPlank(actor) ||
                 entries[(int)entry].Segments == EntryState.Capacity || !facts.Eligible(actor, entry)) return false;
             repairs[index] = new ActionChannel(actionId, tick, actionRules.RepairTicks);
             repairTargets[index] = entry;
@@ -81,7 +82,15 @@ namespace NightWatch.Simulation
             return true;
         }
 
-        public void Step(long tick, RepairWorldFacts facts)
+        public void Step(long tick, RepairWorldFacts facts) => StepWithFacts(tick, facts, null);
+
+        public void Step(long tick, RepairWorldFacts facts, EconomyWorldFacts economyFacts)
+        {
+            ValidateEconomyFacts(tick, economyFacts);
+            StepWithFacts(tick, facts, economyFacts);
+        }
+
+        private void StepWithFacts(long tick, RepairWorldFacts facts, EconomyWorldFacts economyFacts)
         {
             ValidateRepairFacts(tick, facts);
             AdvanceClock(tick, true);
@@ -95,7 +104,7 @@ namespace NightWatch.Simulation
                     continue;
                 }
                 if (!channel.IsDue(tick)) continue;
-                if (StockTransactions.TryRepair(ref planks, entries[(int)repairTargets[index]]))
+                if (CompleteRepairTransaction(index + 1, entries[(int)repairTargets[index]]))
                 {
                     channel.Complete();
                     if (breakerRules != null) trace.Add(tick, RunTraceKind.RepairCompleted, 0, breaker.Id,
@@ -104,6 +113,7 @@ namespace NightWatch.Simulation
                 else channel.Cancel();
             }
             CompleteInspections(tick, facts);
+            CompleteEconomy(tick, economyFacts);
             AdvanceClock(tick);
         }
 
