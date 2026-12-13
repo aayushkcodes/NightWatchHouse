@@ -1,0 +1,20 @@
+{
+  "name": "NightWatch.DeveloperC.EditMode",
+  "references": [
+    "NightWatch.DeveloperC.Fixture",
+    "NightWatch.Presentation",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}
