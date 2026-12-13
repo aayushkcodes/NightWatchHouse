@@ -1,0 +1,23 @@
+{
+  "name": "NightWatch.World.EditModeTests",
+  "rootNamespace": "NightWatch.Tests.EditMode.World",
+  "references": [
+    "NightWatch.Contracts",
+    "NightWatch.Fixtures",
+    "NightWatch.World",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "optionalUnityReferences": []
+}

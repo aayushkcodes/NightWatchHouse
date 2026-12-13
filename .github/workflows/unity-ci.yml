@@ -1,0 +1,45 @@
+name: Unity CI scaffold (disabled)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# These jobs deliberately stay skipped. This file is not a passing quality gate.
+# A must provision the pinned Editor, Windows module, licensing and build entry
+# point, then remove the job guards. No credentials or secret references yet.
+jobs:
+  editmode:
+    name: EditMode tests (setup pending)
+    if: ${{ false }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Run EditMode tests
+        shell: pwsh
+        run: |
+          # TODO: provision Unity 6000.3.29f1 and licensing on the runner.
+          # Use the README batch command without -quit; require passing NUnit XML.
+          throw 'Unity EditMode runner is not configured.'
+
+  windows-build:
+    name: Windows x64 build (setup pending)
+    if: ${{ false }}
+    needs: editmode
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Build Windows player
+        shell: pwsh
+        run: |
+          # TODO: provision the same Editor, Windows IL2CPP/Mono tooling and license.
+          # TODO: A implements an Editor build entry point, selects approved scenes,
+          # checks BuildReport, and configures artifact upload after a real build.
+          throw 'Windows build entry point and runner are not configured.'
