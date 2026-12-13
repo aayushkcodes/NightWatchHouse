@@ -143,6 +143,7 @@ namespace NightWatch.Simulation.Tests
             var deploy = new EconomyCommand(1, 2, 1, EconomyAction.DeployTrap, ResourceType.Trap, 1, 0, EntryId.Window, 0);
             run.Step(50, new RepairWorldFacts(50), new EconomyWorldFacts(50, new EconomyActorFacts(deploy, true)));
             Command(run, 2, 1, EconomyAction.Withdraw, tick: 50); Command(run, 2, 2, EconomyAction.Drop, tick: 50);
+            Assert.That(Command(run, 4, 1, EconomyAction.ToggleFlashlight, tick: 50), Is.True);
             run.TryEndPreparation(true, 50); run.ApplyIntegrityLoss(10, 50); run.TryRemoveEntrySegment(EntryId.FrontDoor, 50);
             run.ApplyRoster(D(1, RosterDecisionKind.Reserve, 3, 1), 50); run.ApplyRoster(D(2, RosterDecisionKind.Expire, 3, 1), 50);
             Dawn(run, 9550);
@@ -150,6 +151,7 @@ namespace NightWatch.Simulation.Tests
             Assert.That(run.ReadPublicEconomy().Traps[0], Is.False); Assert.That(run.ReadPublicEconomy().Drops.Length, Is.Zero);
             Assert.That(run.ReadPublicEconomy().Stash.Count(ResourceType.Trap), Is.EqualTo(3));
             Assert.That(run.ReadEconomy(2).Inventory.First.Count, Is.Zero); Assert.That(run.ReadHealth(4).Health, Is.EqualTo(2));
+            Assert.That(run.ReadEconomy(4).Flashlight.RemainingTicks, Is.EqualTo(9000)); Assert.That(run.ReadEconomy(4).Flashlight.On, Is.False);
             Assert.That(run.DrainDawnResults()[0].AllocationPlayers, Is.EqualTo(3));
         }
         [Test] public void NightThreeCompletionWinsOnceAndNextNightGetsFreshBreakerIdentity()
