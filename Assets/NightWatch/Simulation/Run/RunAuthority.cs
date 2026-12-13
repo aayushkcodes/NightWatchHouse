@@ -59,7 +59,7 @@ namespace NightWatch.Simulation
     /// It deliberately does not implement or substitute for A's IRunAuthority.
     /// A future adapter must validate identities/readiness and order mutations before calling B.
     /// </summary>
-    public sealed class RunAuthority
+    public sealed partial class RunAuthority
     {
         private readonly PhaseRules rules;
         private readonly List<DawnResult> dawnResults = new List<DawnResult>(1);
@@ -88,7 +88,7 @@ namespace NightWatch.Simulation
                 tick > long.MaxValue - rules.MaximumNightTicks)
                 throw new ArgumentOutOfRangeException(nameof(tick), "The complete night must fit in the logical clock.");
 
-            Step(tick);
+            AdvanceClock(tick);
             if (phase != RunPhase.Ready || readyPlayers < 2 || readyPlayers > 4) return false;
             Enter(RunPhase.Preparation, tick, rules.PreparationTicks);
             return true;
@@ -97,7 +97,7 @@ namespace NightWatch.Simulation
         /// <summary>Consumes A's future validated all-connected-ready signal during preparation.</summary>
         public bool TryEndPreparation(bool allConnectedPlayersReady, long tick)
         {
-            Step(tick);
+            AdvanceClock(tick);
             if (phase != RunPhase.Preparation || !allConnectedPlayersReady) return false;
             Enter(RunPhase.Defense, tick, rules.DefenseTicks);
             return true;
@@ -105,6 +105,12 @@ namespace NightWatch.Simulation
 
         /// <summary>Monotonic logical ticks; repeated ticks are harmless. No wall clock is read.</summary>
         public void Step(long tick)
+        {
+            AdvanceClock(tick);
+            CancelRepairs(); // No fresh host facts means continuous eligibility cannot be confirmed.
+        }
+
+        private void AdvanceClock(long tick)
         {
             ValidateTick(tick);
             currentTick = tick;
@@ -136,7 +142,7 @@ namespace NightWatch.Simulation
         /// </summary>
         public bool Resolve(long tick)
         {
-            Step(tick);
+            AdvanceClock(tick);
             if (phase != RunPhase.Resolution) return false;
             EnterDawn(tick);
             return true;
@@ -146,7 +152,7 @@ namespace NightWatch.Simulation
         public bool ApplyIntegrityLoss(int amount, long tick)
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));
-            Step(tick);
+            AdvanceClock(tick);
             if (phase != RunPhase.Preparation && phase != RunPhase.Defense && phase != RunPhase.Resolution)
                 return false;
             integrity = amount >= integrity ? 0 : integrity - amount;
@@ -157,7 +163,7 @@ namespace NightWatch.Simulation
         /// <summary>Fixture end signal. Reconnect, grace and interruption reasons belong to Task 6/A.</summary>
         public bool Interrupt(long tick)
         {
-            Step(tick);
+            AdvanceClock(tick);
             if (phase == RunPhase.Terminal) return false;
             End(NightOutcome.Interrupted, tick);
             return true;
@@ -188,6 +194,7 @@ namespace NightWatch.Simulation
             phase = next;
             phaseEntryTick = tick;
             deadlineTick = tick + duration; // Start preflights the maximum cumulative deadline.
+            if (next == RunPhase.Dawn) CancelRepairs();
         }
 
         private void EnterDawn(long tick)
@@ -202,6 +209,7 @@ namespace NightWatch.Simulation
             phaseEntryTick = tick;
             deadlineTick = null;
             outcome = result;
+            CancelRepairs();
             terminalResults.Add(new TerminalResult(tick, result));
         }
     }

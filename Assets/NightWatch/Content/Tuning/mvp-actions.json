@@ -1,0 +1,5 @@
+{
+  "contentVersion": "mvp-actions-v1-provisional",
+  "tickRate": 25,
+  "repairSeconds": 6
+}

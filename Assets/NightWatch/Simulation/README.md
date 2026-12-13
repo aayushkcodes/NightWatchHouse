@@ -44,3 +44,60 @@ Unity import, the pinned Editor/Test Framework suite and A's adapter integration
 required. The standalone NUnit runner verifies these C# rules only. No frame-based code
 runs here: ordinary ticks are constant-time without allocations; phase changes queue at
 most one dawn and one terminal value, and draining returns arrays on demand.
+
+## Module 2: provisional B-local barricade repair
+
+This module implements revised SRS §§5.4–5.5 and architecture §2 defense rules on the
+Module 1 authority. It does not approve or implement A's draft contract. The constructor
+`RunAuthority(PhaseRules, ActionRules, int initialPlanks)` opts into repairs. The original
+phase-only constructor stays available. `ActionRules.Load(Stream)` loads
+`Content/Tuning/mvp-actions.json` once: six seconds at 25 Hz is 150 ticks. Action and phase
+tick rates must match. Failed loading/configuration happens before the run is created.
+
+`EntryId` names the four B-local entry anchors. They start at three segments and cannot
+exceed three or fall below zero. `ReadEntry` returns a value projection.
+`TryRemoveEntrySegment` is a fixture debit for damage, not a threat/strike implementation.
+`Planks` is an explicit shared fixture pool, not player inventory or the basement stash.
+Task 4 must connect the transaction to the approved inventory owner; no starting stock
+table, withdrawal, carry cap or reconnect identity is introduced here.
+
+The lifecycle is `None → Running → Completed/Canceled`. `TryStartRepair` takes a B-local
+actor slot 1–4, a positive action ID, target, logical tick and current host observations.
+Each actor's IDs must increase for the lifetime of this authority, including after rejected
+starts. Repeating an ID cannot restart or spend again. Only one channel per actor may run;
+a newer start while running is rejected and its ID is retired. `TryCancelRepair` must name
+the exact running ID, so an old cancel cannot affect a newer channel. These are local
+lifecycle guards, not the Task 4 cross-epoch accepted-command deduplication contract.
+
+`Step(tick, RepairWorldFacts)` rechecks current eligibility before any completion. Facts
+must match the tick exactly and contain at most one observation per actor. A missing actor,
+changed target, lost reach, released interaction, movement or player damage cancels the
+channel before spending, including at the exact completion tick. Canceled elapsed progress
+is zero; a fresh ID starts a full new duration. For skipped ticks the host must report any
+interruption since the previous observation, even if the player returned to the same pose
+or pressed interaction again. Final pose alone is insufficient. Reach includes the future
+adapter's range/line-of-sight validation; this pure simulation does not infer world geometry.
+
+Completion rechecks stock and capacity together, spends exactly one plank and restores
+exactly one segment in a single host-thread transaction. Competing due channels are visited
+in their accepted start-call order, and later contenders cancel if the first filled the
+entry or spent the final plank. This is a deterministic B-local repair policy only.
+Repair/strike, roster, grace, loss and dawn ordering across owners remains unapproved and
+belongs to its later task/contract checkpoint. Inspection and revive may reuse the internal
+resource-free `ActionChannel` lifecycle; their gameplay rules are not implemented here.
+
+Repairs are allowed during preparation, defense and resolution. Entering dawn or terminal
+immediately cancels them without spending; jumping over the repair deadline into those
+phases also cancels. The legacy public `Step(tick)` cancels running repairs because it has
+no fresh facts. Existing phase/integrity fixture methods advance the clock internally
+without that missing-facts cancellation: nonlethal house damage is not player damage.
+Only the facts-bearing step completes repairs. Backward ticks, mismatched facts and
+completion overflow throw before clock, channel or identity mutation.
+
+Normal ticks iterate at most four actor slots, allocate no simulation objects, and read no
+wall clock. Observation batches are immutable defensive copies built outside the tick;
+starts allocate one small channel. Tests cover timing, four interruption causes at the
+deadline, fresh restart, replay/stale cancellation, competition, stock/capacity, all four
+anchors, invalid facts/ticks, tuning, and phase/integrity integration. Unity import and the
+team's pinned EditMode runner, host input/physics integration, latency and target hardware
+frame-time checks remain required. No save, scene, network or progression changes occur.
