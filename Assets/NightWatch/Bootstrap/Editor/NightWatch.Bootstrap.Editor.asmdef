@@ -1,0 +1,6 @@
+{
+  "name": "NightWatch.Bootstrap.Editor",
+  "rootNamespace": "NightWatch.Bootstrap.Editor",
+  "references": ["NightWatch.Bootstrap", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+  "includePlatforms": ["Editor"]
+}

@@ -6,7 +6,7 @@ Read the warning, identify the threatened entry, and coordinate your defense. Pl
 
 ## Development status
 
-This repository currently contains the project scaffold and design documentation. Gameplay code, playable scenes, package manifests, build automation, and automated tests have not been added yet. Empty directories use `.gitkeep` files to preserve the planned structure.
+This branch adds Developer A's Unity development setup tooling, a minimal Bootstrap startup, scene-build policy and setup tests. Unity generates the package resolution and serialized project assets through the setup procedure. Use a handoff commit only with its matching clean-checkout import log and NUnit results; source files alone are not proof that setup passed. Gameplay and Steam integration remain unimplemented. Empty track directories use `.gitkeep` files to preserve the planned structure.
 
 The team has three developer tracks. The architecture plan supersedes the original solo-developer staffing estimate in the SRS. Gameplay timings, balance figures, and playtest thresholds remain targets to validate during prototyping.
 
@@ -43,11 +43,18 @@ Before implementing a task, read:
 
 ### Engine, builds, and tests
 
-The proposed stack is **Unity 6.3 LTS, C#, URP, and Input System**, with Netcode for GameObjects over a SteamNetworkingSockets adapter and Steam Voice. This is a candidate stack; the editor and package versions are not pinned yet.
+The development baseline targets **Unity 6000.3.29f1 (96d2fe17529c)**, Windows x64, URP 17.3.0, Input System 1.20.1 and Test Framework 1.6.0. These are development pins to unblock independent fixture work; the native setup runner must resolve and verify them before a commit is handed off. Netcode for GameObjects over a SteamNetworkingSockets adapter and Steam Voice remain a candidate networking stack.
 
 The first multiplayer prototype must validate Steam invites and cold-launch join, a host-authoritative interaction, reconnect with preserved state, proximity voice and mute, and a repeatable Windows build on two PCs with separate Steam accounts and networks.
 
-Build, editor setup, and test commands will be documented here after that prototype passes and the team pins the stack. The current scaffold has no runnable build or test commands.
+See [Unity development baseline](docs/architecture/UnityDevelopmentBaseline.md) for the exact Editor/test convention, shipping scene authority, native setup and verification requirements. After receiving a verified baseline commit, run:
+
+```powershell
+& .\scripts\Test-EditMode.ps1 -ProjectPath $PWD.Path
+& .\scripts\Build-Windows.ps1 -ProjectPath $PWD.Path
+```
+
+The shipping entry is `Assets/NightWatch/Bootstrap/Scenes/Bootstrap.unity`. C owns its fixture scene and test assembly; fixture scenes are excluded from the explicit Windows shipping allowlist.
 
 ## Repository structure
 
