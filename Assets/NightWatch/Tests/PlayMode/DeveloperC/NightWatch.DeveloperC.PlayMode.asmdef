@@ -2,6 +2,8 @@
   "name": "NightWatch.DeveloperC.PlayMode",
   "references": [
     "NightWatch.Presentation",
+    "NightWatch.CottageMap",
+    "NightWatch.World",
     "UnityEngine.TestRunner"
   ],
   "overrideReferences": true,
