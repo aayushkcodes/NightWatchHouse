@@ -1,0 +1,7 @@
+{
+  "name": "NightWatch.Simulation",
+  "rootNamespace": "NightWatch.Simulation",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

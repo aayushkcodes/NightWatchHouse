@@ -1,0 +1,9 @@
+{
+  "contentVersion": "module1-provisional-v1",
+  "tickRate": 25,
+  "preparationSeconds": 120,
+  "defenseSeconds": 360,
+  "resolutionSeconds": 20,
+  "dawnSeconds": 20,
+  "initialIntegrity": 100
+}
