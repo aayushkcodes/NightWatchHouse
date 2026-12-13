@@ -12,6 +12,8 @@ This is Developer A's development setup. Steam transport acceptance remains pend
 
 URP17.3's concrete global-settings class is internal. Setup reuses the standard assets that Unity creates during package import, validating their type and profile dependency. Only if missing does it discover the pinned type metadata for the public non-generic factory; it does not call non-public methods. Existing assets are never recreated or overwritten. Recheck this adapter when upgrading URP.
 
+Only the explicit setup phase runs `ConfigureAndVerifyRepeatability`: it configures twice and verifies all four rendering asset GUIDs remain unchanged. Ordinary EditMode validation reads the saved project settings and never invokes setup to repair them.
+
 ## Scene authority
 
 `Assets/NightWatch/Bootstrap/Editor/ShippingScenePolicy.cs` is the shipping scene allowlist. `WindowsBuildEntry.BuildWindows` passes it explicitly in `BuildPlayerOptions.scenes`; it does not glob assets or use a profile override. `EditorBuildSettings.asset` mirrors the same single enabled scene:
@@ -61,6 +63,8 @@ Use a short checkout path on Windows (for example `C:\src\NightWatchHouse`). Uni
 Tracked-file verification compares both the staged index and the working tree with the candidate commit using Git's text normalization. This permits Unity's LF output on a CRLF-configured checkout while rejecting changed settings, staged edits and tracked deletions.
 
 `-UseExistingResolvedPackages` resumes after a verified package-resolution stage, validating both root manifest/lock pins and the Editor version before configuration. Package/configuration/report/build phases require their own completion markers and process exit0; tests require complete NUnit results. Unity's generic shutdown wording is not a success criterion because it differs for `EditorApplication.Exit(0)`.
+
+Initial seeding refuses an existing `ProjectSettings` or `Packages` file (scaffold `.gitkeep` files are allowed) and directs the operator to resume mode. The destination's project marker is checked before seeding and rechecked immediately before copying the new package host's files. Existing settings and manifests are never replaced by initial seeding.
 
 If a failed batch run leaves `Temp/UnityLockfile`, first save and close that checkout. The optional `-ConfirmProjectClosed` switch then permits a read-only exclusive-handle probe: a held or unreadable marker still blocks launch. A free marker is left intact for Unity's own startup logic. The tooling never deletes lock files or terminates a user's Editor.
 

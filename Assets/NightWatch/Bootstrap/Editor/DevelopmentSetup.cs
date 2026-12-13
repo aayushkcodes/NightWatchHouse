@@ -22,6 +22,18 @@ namespace NightWatch.Bootstrap.Editor
         public const string GlobalPath = "Assets/UniversalRenderPipelineGlobalSettings.asset";
         public const string VolumePath = "Assets/DefaultVolumeProfile.asset";
 
+        public static void ConfigureAndVerifyRepeatability()
+        {
+            Configure();
+            var paths = new[] { PipelinePath, RendererPath, GlobalPath, VolumePath };
+            var guids = paths.Select(AssetDatabase.AssetPathToGUID).ToArray();
+            if (guids.Any(string.IsNullOrEmpty)) throw new InvalidOperationException("Setup did not create all rendering asset GUIDs.");
+            Configure();
+            if (!paths.Select(AssetDatabase.AssetPathToGUID).SequenceEqual(guids))
+                throw new InvalidOperationException("Repeated setup changed existing rendering asset GUIDs.");
+            Debug.Log("[NightWatchBaseline] Repeat configuration preserved asset GUIDs.");
+        }
+
         public static void Configure()
         {
             if (Application.unityVersion != "6000.3.29f1") throw new InvalidOperationException("Wrong Editor patch.");

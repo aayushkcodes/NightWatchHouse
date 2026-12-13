@@ -48,9 +48,24 @@ function Confirm-TrackedClean {
     Invoke-CheckedGit -At $At -GitArgs @('diff','--cached','--quiet','HEAD','--') | Out-Null
     Invoke-CheckedGit -At $At -GitArgs @('diff','--quiet','HEAD','--') | Out-Null
 }
+function Confirm-SeedDestination {
+    param([string]$At, [switch]$UseExistingResolvedPackages, [switch]$ConfirmProjectClosed)
+    Confirm-NightWatchProjectClosed -Project $At -ConfirmProjectClosed:$ConfirmProjectClosed
+    if ($UseExistingResolvedPackages) { return }
+    foreach ($area in @('ProjectSettings','Packages')) {
+        $folder = Join-Path $At $area
+        if (Test-Path -LiteralPath $folder) {
+            $existing = @(Get-ChildItem -LiteralPath $folder -Recurse -Force -File | Where-Object { $_.Name -ne '.gitkeep' })
+            if ($existing.Count) {
+                throw 'Destination already contains Unity settings or packages. Use -UseExistingResolvedPackages to resume; initial seeding never replaces existing files.'
+            }
+        }
+    }
+}
 
 $branch = Invoke-CheckedGit -At $repo -GitArgs @('branch','--show-current')
 if ($branch -ne 'setup/developer-a-unity-baseline') { throw "Wrong setup branch: $branch" }
+Confirm-SeedDestination -At $repo -UseExistingResolvedPackages:$UseExistingResolvedPackages -ConfirmProjectClosed:$ConfirmProjectClosed
 foreach ($required in @('ProjectSettings\ProjectVersion.txt','Packages\manifest.json','Packages\packages-lock.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $seed $required))) { throw "Missing Unity-generated seed file: $required" }
 }
@@ -80,10 +95,11 @@ try {
         Write-Host 'Resolve URP17.3.0, Input System1.20.1 and Test Framework1.6.0 through Unity Package Manager.'
         Invoke-NightWatchUnity -Project $packageHost -Arguments @('-executeMethod','NightWatch.PackageSetup.PackageInstaller.Install') -CompletionMarker '[NightWatchPackageSetup] Packages resolved successfully.' -Log (Join-Path $run '01-packages.log')
         Confirm-PackagePins -At $packageHost
+        Confirm-SeedDestination -At $repo -ConfirmProjectClosed:$ConfirmProjectClosed
         Copy-GeneratedFiles -From (Join-Path $packageHost 'ProjectSettings') -To (Join-Path $repo 'ProjectSettings')
         Copy-GeneratedFiles -From (Join-Path $packageHost 'Packages') -To (Join-Path $repo 'Packages')
     }
-    Invoke-NightWatchUnity -Project $repo -Arguments @('-quit','-executeMethod','NightWatch.Bootstrap.Editor.DevelopmentSetup.Configure') -CompletionMarker '[NightWatchBaseline] Configuration saved.' -Log (Join-Path $run '02-configure.log') -ConfirmProjectClosed:$ConfirmProjectClosed
+    Invoke-NightWatchUnity -Project $repo -Arguments @('-quit','-executeMethod','NightWatch.Bootstrap.Editor.DevelopmentSetup.ConfigureAndVerifyRepeatability') -CompletionMarker '[NightWatchBaseline] Repeat configuration preserved asset GUIDs.' -Log (Join-Path $run '02-configure.log') -ConfirmProjectClosed:$ConfirmProjectClosed
     $workingTests = & (Join-Path $PSScriptRoot 'Test-EditMode.ps1') -ProjectPath $repo -EvidencePath (Join-Path $run 'working-tests') -MinimumTests 16 -ConfirmProjectClosed:$ConfirmProjectClosed
     & (Join-Path $PSScriptRoot 'Build-Windows.ps1') -ProjectPath $repo -OutputPath (Join-Path $run 'working-player\NightWatchHouse.exe') -LogPath (Join-Path $run '03-working-build.log') -ConfirmProjectClosed:$ConfirmProjectClosed
     Confirm-ProtectedWorkingFiles

@@ -1,9 +1,6 @@
 Set-StrictMode -Version Latest
-function Invoke-NightWatchUnity {
-    param([string]$Project, [string[]]$Arguments, [string]$Log, [string]$CompletionMarker = '', [switch]$ConfirmProjectClosed,
-          [string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Unity.exe')
-    if (-not (Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Missing pinned Editor: $Editor" }
-    if (-not (Get-Item -LiteralPath $Editor).VersionInfo.ProductVersion.StartsWith('6000.3.29f1_')) { throw 'Wrong Editor patch.' }
+function Confirm-NightWatchProjectClosed {
+    param([string]$Project, [switch]$ConfirmProjectClosed)
     $lockPath = Join-Path $Project 'Temp\UnityLockfile'
     if (Test-Path -LiteralPath $lockPath) {
         if (-not $ConfirmProjectClosed) { throw "Unity left a project marker. Save and close this checkout, then rerun with -ConfirmProjectClosed: $Project" }
@@ -14,6 +11,13 @@ function Invoke-NightWatchUnity {
         finally { if ($null -ne $probe) { $probe.Dispose() } }
         Write-Host 'Closed checkout confirmed; leaving the unused marker for Unity to handle.'
     }
+}
+function Invoke-NightWatchUnity {
+    param([string]$Project, [string[]]$Arguments, [string]$Log, [string]$CompletionMarker = '', [switch]$ConfirmProjectClosed,
+          [string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Unity.exe')
+    if (-not (Test-Path -LiteralPath $Editor -PathType Leaf)) { throw "Missing pinned Editor: $Editor" }
+    if (-not (Get-Item -LiteralPath $Editor).VersionInfo.ProductVersion.StartsWith('6000.3.29f1_')) { throw 'Wrong Editor patch.' }
+    Confirm-NightWatchProjectClosed -Project $Project -ConfirmProjectClosed:$ConfirmProjectClosed
     if (Test-Path -LiteralPath $Log) { throw "Refusing to overwrite log: $Log" }
     $allArgs = @('-batchmode','-nographics','-projectPath',$Project,'-buildTarget','Win64','-logFile',$Log) + $Arguments
     $quoted = @($allArgs | ForEach-Object { '"' + $_ + '"' })
