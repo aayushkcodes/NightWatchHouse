@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NightWatch.Simulation
 {
     public enum RunPhase { Ready, Preparation, Defense, Resolution, Dawn, Terminal }
-    public enum NightOutcome { None, NightCompleted, IntegrityDepleted, Interrupted, AllConnectedDown }
+    public enum NightOutcome { None, NightCompleted, IntegrityDepleted, Interrupted, AllConnectedDown, Victory }
 
     /// <summary>B-local value projection; this is not Developer A's RunSnapshot contract.</summary>
     public readonly struct PhaseState
@@ -31,12 +31,13 @@ namespace NightWatch.Simulation
     public readonly struct DawnResult
     {
         public long Tick { get; }
+        public int AllocationPlayers { get; }
         public int Integrity { get; }
         public string ContentVersion { get; }
 
-        internal DawnResult(long tick, int integrity, string contentVersion)
+        internal DawnResult(long tick, int integrity, string contentVersion, int allocationPlayers = 0)
         {
-            Tick = tick;
+            Tick = tick; AllocationPlayers = allocationPlayers;
             Integrity = integrity;
             ContentVersion = contentVersion;
         }
@@ -47,19 +48,20 @@ namespace NightWatch.Simulation
         public long Tick { get; }
         public NightOutcome Outcome { get; }
 
+        public string Reason { get; }
         public int CauseActor { get; }
         public long CauseObligationId { get; }
-        internal TerminalResult(long tick, NightOutcome outcome, int causeActor = 0, long causeObligationId = 0)
+        internal TerminalResult(long tick, NightOutcome outcome, int causeActor = 0, long causeObligationId = 0, string reason = null)
         {
             Tick = tick;
-            Outcome = outcome;
+            Outcome = outcome; Reason = reason;
             CauseActor = causeActor;
             CauseObligationId = causeObligationId;
         }
     }
 
     /// <summary>
-    /// Provisional B-local single-night reducer. One host thread owns all calls.
+    /// B-local reducer with opt-in MVP lifecycle. One host thread owns all calls.
     /// It deliberately does not implement or substitute for A's IRunAuthority.
     /// A future adapter must validate identities/readiness and order mutations before calling B.
     /// </summary>
@@ -94,7 +96,7 @@ namespace NightWatch.Simulation
 
             AdvanceClock(tick);
             if (phase != RunPhase.Ready || readyPlayers < 2 || readyPlayers > 4 ||
-                (stockRules != null && readyPlayers != economyPlayers)) return false;
+                (stockRules != null && readyPlayers != (dawnRules == null ? economyPlayers : ConnectedPlayers)) || GameplaySuspended) return false;
             Enter(RunPhase.Preparation, tick, rules.PreparationTicks);
             return true;
         }
@@ -103,7 +105,7 @@ namespace NightWatch.Simulation
         public bool TryEndPreparation(bool allConnectedPlayersReady, long tick)
         {
             AdvanceClock(tick);
-            if (phase != RunPhase.Preparation || !allConnectedPlayersReady) return false;
+            if (phase != RunPhase.Preparation || !allConnectedPlayersReady || GameplaySuspended) return false;
             Enter(RunPhase.Defense, tick, rules.DefenseTicks);
             return true;
         }
@@ -121,6 +123,7 @@ namespace NightWatch.Simulation
         private void AdvanceClock(long tick, bool deferFinalStrike = false, bool deferFinalPhase = false)
         {
             ValidateTick(tick);
+            if (GameplaySuspended) return;
             // Merge phase and threat deadlines chronologically. Catch-up never applies later facts
             // retroactively. Only strikes at the exact facts tick may be deferred for local precedence.
             while (true)
@@ -162,7 +165,8 @@ namespace NightWatch.Simulation
                         EnterDawn(boundary);
                         break;
                     case RunPhase.Dawn:
-                        End(NightOutcome.NightCompleted, boundary);
+                        if (dawnRules == null) End(NightOutcome.NightCompleted, boundary);
+                        else CompleteMvpNight(boundary);
                         break;
                 }
             }
@@ -177,7 +181,7 @@ namespace NightWatch.Simulation
         public bool Resolve(long tick)
         {
             AdvanceClock(tick);
-            if (phase != RunPhase.Resolution || breaker.Active) return false;
+            if (phase != RunPhase.Resolution || breaker.Active || GameplaySuspended) return false;
             EnterDawn(tick);
             return true;
         }
@@ -187,7 +191,7 @@ namespace NightWatch.Simulation
         {
             if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount));
             AdvanceClock(tick, false, recoveryRules != null);
-            if (phase != RunPhase.Preparation && phase != RunPhase.Defense && phase != RunPhase.Resolution)
+            if (!RepairPhase)
             {
                 AdvanceClock(tick);
                 return false;
@@ -198,7 +202,7 @@ namespace NightWatch.Simulation
             return true;
         }
 
-        /// <summary>Fixture end signal. Reconnect, grace and interruption reasons belong to Task 6/A.</summary>
+        /// <summary>Legacy fixture end signal. Lifecycle adapters should submit a reasoned roster decision.</summary>
         public bool Interrupt(long tick)
         {
             AdvanceClock(tick);
@@ -225,6 +229,8 @@ namespace NightWatch.Simulation
         {
             if (tick < 0 || tick < currentTick)
                 throw new ArgumentOutOfRangeException(nameof(tick), "Logical ticks must be nonnegative and monotonic.");
+            if (GameplaySuspended && tick != currentTick)
+                throw new InvalidOperationException("A must pump roster decisions at the frozen logical tick until play resumes.");
         }
 
         private void Enter(RunPhase next, long tick, long duration)
@@ -248,13 +254,15 @@ namespace NightWatch.Simulation
 
         private void EnterDawn(long tick)
         {
+            var outgoingIntegrity = integrity;
             Enter(RunPhase.Dawn, tick, rules.DawnTicks);
+            if (dawnRules != null) RestoreMvpDawn();
             if (breakerRules != null) trace.Add(tick, RunTraceKind.DawnEntered, 0, breaker.Id,
                 breaker.Target, entries[(int)breaker.Target].Segments, integrity);
-            dawnResults.Add(new DawnResult(tick, integrity, rules.ContentVersion));
+            dawnResults.Add(new DawnResult(tick, outgoingIntegrity, rules.ContentVersion, dawnRules == null ? 0 : EligiblePlayers));
         }
 
-        private void End(NightOutcome result, long tick, int causeActor = 0, long causeObligationId = 0)
+        private void End(NightOutcome result, long tick, int causeActor = 0, long causeObligationId = 0, string reason = null)
         {
             if (phase == RunPhase.Terminal) return;
             phase = RunPhase.Terminal;
@@ -266,7 +274,7 @@ namespace NightWatch.Simulation
             CancelEconomy();
             CancelRevives();
             EndBreaker(ThreatEndReason.RunEnded, tick);
-            terminalResults.Add(new TerminalResult(tick, result, causeActor, causeObligationId));
+            terminalResults.Add(new TerminalResult(tick, result, causeActor, causeObligationId, reason));
         }
     }
 }

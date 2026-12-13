@@ -28,7 +28,7 @@ namespace NightWatch.Simulation
             RequireEconomyActor(actor);
             if (recoveryRules == null) throw new InvalidOperationException("Load recovery tuning before health actions.");
         }
-        private bool ActorAvailable(int index) => recoveryRules == null || (health[index].Connected && health[index].Health > 0);
+        private bool ActorAvailable(int index) => !GameplaySuspended && (recoveryRules == null || (health[index]?.Connected == true && health[index].Health > 0));
         private bool ReviveBusy(int index) => revives[index]?.Status == ChannelStatus.Running;
         public HealthSnapshot ReadHealth(int actor) { RequireRecoveryActor(actor); return new HealthSnapshot(health[actor - 1]); }
         public ChannelState ReadRevive(int actor) { RequireRecoveryActor(actor); return revives[actor - 1]?.Read(currentTick) ?? default; }
@@ -133,7 +133,9 @@ namespace NightWatch.Simulation
         /// <summary>Fixture connectivity only, not A's roster/reconnect lifecycle or a grace clock.</summary>
         public void SetRecoveryConnected(int actor, bool connected, long tick)
         {
-            RequireRecoveryActor(actor); AdvanceClock(tick, false, true);
+            RequireRecoveryActor(actor);
+            if (dawnRules != null) throw new InvalidOperationException("Use ordered roster decisions for the MVP lifecycle.");
+            AdvanceClock(tick, false, true);
             if (phase != RunPhase.Terminal)
             {
                 var state = health[actor - 1];
@@ -150,7 +152,7 @@ namespace NightWatch.Simulation
 
         private void CheckAllConnectedDown(long tick, int causeActor, long obligationId)
         {
-            if (recoveryRules == null || !RepairPhase) return;
+            if (recoveryRules == null || !IsGameplayPhase) return;
             var connected = 0;
             for (var i = 0; i < economyPlayers; i++)
             {

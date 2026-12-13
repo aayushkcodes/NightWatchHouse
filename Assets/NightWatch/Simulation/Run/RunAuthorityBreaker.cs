@@ -32,7 +32,7 @@ namespace NightWatch.Simulation
         public BreakerSnapshot ReadBreaker() => new BreakerSnapshot(breaker);
 
         /// <summary>
-        /// One forced encounter, not a scheduler. First strike is at warning expiry. Admission reserves
+        /// One forced encounter per configured night, not a scheduler. First strike is at warning expiry. Admission reserves
         /// the complete worst-case three-strike sequence and full indoor duration (SRS §3.1).
         /// </summary>
         public bool TryScriptBreaker(EntryId target, long tick)
@@ -41,7 +41,7 @@ namespace NightWatch.Simulation
             ValidateTick(tick);
             if (breakerRules == null) throw new InvalidOperationException("Load Breaker tuning before scripting an obligation.");
             AdvanceClock(tick);
-            if (phase != RunPhase.Defense || breaker.Stage != ThreatStage.None ||
+            if (phase != RunPhase.Defense || GameplaySuspended || breaker.Stage != ThreatStage.None ||
                 (target != EntryId.Window && target != EntryId.FrontDoor)) return false;
             long attackTick;
             long worstEnd;
@@ -53,7 +53,8 @@ namespace NightWatch.Simulation
             }
             catch (OverflowException) { return false; }
             if (attackTick >= defenseDeadline.Value || worstEnd > resolutionDeadline.Value) return false;
-            breaker.Id = 1; // This authority deliberately supports one fixture obligation only.
+            if (breaker.Id == long.MaxValue) return false;
+            breaker.Id++; // Lifetime ID survives nightly encounter resets.
             breaker.Target = target;
             breaker.Stage = ThreatStage.Warning;
             breaker.WarningTick = tick;

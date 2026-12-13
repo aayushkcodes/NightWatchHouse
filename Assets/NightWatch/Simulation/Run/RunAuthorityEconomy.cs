@@ -209,7 +209,7 @@ namespace NightWatch.Simulation
         {
             if (stockRules == null) return;
             var elapsed = tick - economyTick;
-            if (RepairPhase) for (var i = 0; i < economyPlayers; i++) flashlights[i].Drain(elapsed);
+            if (RepairPhase) for (var i = 0; i < economyPlayers; i++) if (recoveryRules == null || health[i].Connected) flashlights[i].Drain(elapsed);
             economyTick = tick;
         }
 

@@ -23,7 +23,8 @@ namespace NightWatch.Simulation
         }
 
         public int Planks => planks;
-        private bool RepairPhase => phase == RunPhase.Preparation || phase == RunPhase.Defense || phase == RunPhase.Resolution;
+        private bool IsGameplayPhase => phase == RunPhase.Preparation || phase == RunPhase.Defense || phase == RunPhase.Resolution;
+        private bool RepairPhase => IsGameplayPhase && !GameplaySuspended;
 
         public EntrySnapshot ReadEntry(EntryId entry)
         {
