@@ -1,0 +1,10 @@
+{
+  "name": "NightWatch.DeveloperC.Fixture",
+  "references": [
+    "NightWatch.Presentation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}
