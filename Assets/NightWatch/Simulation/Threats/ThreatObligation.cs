@@ -1,6 +1,6 @@
 namespace NightWatch.Simulation
 {
-    public enum ThreatCategory { Breaker }
+    public enum ThreatCategory { Breaker, Crawler, ElectricalDisturbance }
     public enum ThreatUrgency { Developing, Urgent }
     public enum ThreatStage { None, Warning, Attack, Indoor, Ended }
     public enum ThreatEndReason { None, Retreated, Expired, Contained, RunEnded }
@@ -9,6 +9,7 @@ namespace NightWatch.Simulation
     public readonly struct BreakerSnapshot
     {
         public long ObligationId { get; }
+        public ThreatCategory Category { get; }
         public EntryId Target { get; }
         public ThreatStage Stage { get; }
         public long WarningTick { get; }
@@ -20,6 +21,7 @@ namespace NightWatch.Simulation
         internal BreakerSnapshot(ThreatObligation value)
         {
             ObligationId = value.Id;
+            Category = value.Category;
             Target = value.Target;
             Stage = value.Stage;
             WarningTick = value.WarningTick;
@@ -37,6 +39,7 @@ namespace NightWatch.Simulation
         public long Tick { get; }
         public long ObligationId { get; }
         public ThreatEventKind Kind { get; }
+        public ThreatCategory Category { get; }
         public EntryId Target { get; }
         public int Segments { get; }
         public int Integrity { get; }
@@ -48,6 +51,7 @@ namespace NightWatch.Simulation
             Sequence = sequence;
             Tick = tick;
             ObligationId = value.Id;
+            Category = value.Category;
             Kind = kind;
             Target = value.Target;
             Segments = segments;
@@ -61,17 +65,20 @@ namespace NightWatch.Simulation
         public long Tick { get; }
         public long ActionId { get; }
         public long ObligationId { get; }
-        public ThreatCategory Category => ThreatCategory.Breaker;
+        public ThreatCategory Category { get; }
         public EntryId Target { get; }
         public ThreatUrgency Urgency { get; }
+        public string LampAnchor { get; }
 
-        internal InspectionResult(long tick, long actionId, ThreatObligation value, ThreatUrgency urgency)
+        internal InspectionResult(long tick, long actionId, ThreatObligation value, ThreatUrgency urgency, string lampAnchor = null)
         {
             Tick = tick;
             ActionId = actionId;
             ObligationId = value.Id;
+            Category = value.Category;
             Target = value.Target;
             Urgency = urgency;
+            LampAnchor = lampAnchor;
         }
     }
 
@@ -79,6 +86,11 @@ namespace NightWatch.Simulation
     internal sealed class ThreatObligation
     {
         internal long Id;
+        internal ThreatCategory Category;
+        internal int Responder;
+        internal string ChannelGroup;
+        internal int ReservedPlanks;
+        internal int ReservedTraps;
         internal EntryId Target;
         internal ThreatStage Stage;
         internal long WarningTick;

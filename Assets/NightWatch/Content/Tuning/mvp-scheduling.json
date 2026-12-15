@@ -1,0 +1,9 @@
+{
+  "contentVersion": "mvp-scheduling-v1-provisional",
+  "tickRate": 25,
+  "warningSeconds": [90, 60, 45],
+  "cooldownSeconds": 30,
+  "detectionSeconds": 4,
+  "communicationSeconds": 2,
+  "safetySeconds": 5
+}

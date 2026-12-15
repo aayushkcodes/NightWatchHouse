@@ -128,7 +128,8 @@ namespace NightWatch.Simulation
             // retroactively. Only strikes at the exact facts tick may be deferred for local precedence.
             while (true)
             {
-                var threatTick = breaker.NextTick;
+                var nextThreat = NextPhysicalThreat();
+                var threatTick = nextThreat?.NextTick;
                 var relocationTick = NextRelocationTick();
                 if (relocationTick.HasValue && relocationTick.Value <= tick &&
                     (!threatTick.HasValue || relocationTick.Value <= threatTick.Value) &&
@@ -142,10 +143,10 @@ namespace NightWatch.Simulation
                 if (threatTick.HasValue && threatTick.Value <= tick &&
                     (!deadlineTick.HasValue || threatTick.Value <= deadlineTick.Value))
                 {
-                    if (deferFinalStrike && threatTick.Value == tick && breaker.Stage != ThreatStage.Indoor) break;
+                    if (deferFinalStrike && threatTick.Value == tick && nextThreat.Stage != ThreatStage.Indoor) break;
                     AdvanceEconomyClock(threatTick.Value);
                     currentTick = threatTick.Value;
-                    ProcessBreakerDeadline(threatTick.Value);
+                    ProcessPhysicalDeadline(threatTick.Value, nextThreat);
                     continue;
                 }
                 if (!deadlineTick.HasValue || tick < deadlineTick.Value ||
@@ -181,7 +182,7 @@ namespace NightWatch.Simulation
         public bool Resolve(long tick)
         {
             AdvanceClock(tick);
-            if (phase != RunPhase.Resolution || breaker.Active || GameplaySuspended) return false;
+            if (phase != RunPhase.Resolution || HasActiveThreats() || GameplaySuspended) return false;
             EnterDawn(tick);
             return true;
         }
@@ -245,6 +246,7 @@ namespace NightWatch.Simulation
             }
             if (next == RunPhase.Dawn)
             {
+                lampAnchor = null;
                 CancelRepairs();
                 CancelInspections();
                 CancelEconomy();
@@ -273,7 +275,8 @@ namespace NightWatch.Simulation
             CancelInspections();
             CancelEconomy();
             CancelRevives();
-            EndBreaker(ThreatEndReason.RunEnded, tick);
+            EndAllThreats(tick);
+            lampAnchor = null;
             terminalResults.Add(new TerminalResult(tick, result, causeActor, causeObligationId, reason));
         }
     }

@@ -198,10 +198,9 @@ namespace NightWatch.Simulation
             RequireEconomy();
             EntryState.Validate(target);
             AdvanceClock(tick);
-            if (!hostValidated || !RepairPhase || !traps[(int)target] || breaker.Id != obligationId ||
-                breaker.Target != target || breaker.Stage != ThreatStage.Indoor) return false;
+            if (!hostValidated || !RepairPhase || !traps[(int)target] || !LiveIndoor(obligationId, target)) return false;
             traps[(int)target] = false;
-            EndBreaker(ThreatEndReason.Contained, tick);
+            EndPhysicalThreat(ThreatEndReason.Contained, tick, FindThreat(obligationId));
             return true;
         }
 

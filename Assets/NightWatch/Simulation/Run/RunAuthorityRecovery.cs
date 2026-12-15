@@ -44,7 +44,7 @@ namespace NightWatch.Simulation
             AdvanceClock(tick, false, true);
             var state = health[actor - 1];
             var accepted = hostValidated && RepairPhase && ActorAvailable(actor - 1) && !state.AtSafeRecovery &&
-                tick >= state.ImmunityUntilTick && breaker.Id == obligationId && breaker.Target == target && breaker.Stage == ThreatStage.Indoor;
+                tick >= state.ImmunityUntilTick && LiveIndoor(obligationId, target);
             if (accepted)
             {
                 state.Health--;

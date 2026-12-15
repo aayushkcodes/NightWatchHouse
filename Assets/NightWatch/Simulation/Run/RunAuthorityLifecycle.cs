@@ -157,6 +157,7 @@ namespace NightWatch.Simulation
         {
             if (night == dawnRules.Nights) { End(NightOutcome.Victory, tick); return; }
             night++;
+            ResetScheduledNight();
             phase = RunPhase.Ready; phaseEntryTick = tick; deadlineTick = null;
             defenseDeadline = null; resolutionDeadline = null;
             // Keep ID and event/action latches; only encounter state is reset.
