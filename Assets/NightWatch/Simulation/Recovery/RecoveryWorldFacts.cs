@@ -44,6 +44,12 @@ namespace NightWatch.Simulation
                 actors[i] = observation; present[i] = true;
             }
         }
+        internal RecoveryActorFacts[] CopyObservations()
+        {
+            var result = new System.Collections.Generic.List<RecoveryActorFacts>();
+            for (var i = 0; i < present.Length; i++) if (present[i]) result.Add(actors[i]);
+            return result.ToArray();
+        }
         internal bool Eligible(int actor, long id, long epoch, int target) =>
             present[actor - 1] && actors[actor - 1].Eligible(id, epoch, target);
     }

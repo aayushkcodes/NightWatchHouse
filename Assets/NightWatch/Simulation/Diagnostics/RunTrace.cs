@@ -37,12 +37,14 @@ namespace NightWatch.Simulation
         private int count;
         private int next;
         private long sequence;
+        internal List<RunTraceRecord> CaptureTarget;
 
         internal long Add(long tick, RunTraceKind kind, int recipient, long obligationId,
             EntryId target, int segments, int integrity)
         {
             var id = ++sequence;
             records[next] = new RunTraceRecord(id, tick, kind, recipient, obligationId, target, segments, integrity);
+            CaptureTarget?.Add(records[next]);
             next = (next + 1) % records.Length;
             if (count < records.Length) count++;
             return id;

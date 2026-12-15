@@ -52,6 +52,12 @@ namespace NightWatch.Simulation
             }
         }
 
+        internal RepairActorFacts[] CopyObservations()
+        {
+            var result = new System.Collections.Generic.List<RepairActorFacts>();
+            for (var i = 0; i < present.Length; i++) if (present[i]) result.Add(actors[i]);
+            return result.ToArray();
+        }
         internal bool Eligible(int actor, EntryId target) => present[actor - 1] && actors[actor - 1].Eligible(target);
     }
 }

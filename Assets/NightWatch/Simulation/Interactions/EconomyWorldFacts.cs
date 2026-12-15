@@ -43,6 +43,8 @@ namespace NightWatch.Simulation
         private readonly EconomyCommand command;
         private readonly bool eligible;
         internal int Actor => command.Actor;
+        internal EconomyCommand Command => command;
+        internal bool IsEligible => eligible;
         public EconomyActorFacts(EconomyCommand command, bool eligible)
         { RunAuthority.ValidateActor(command.Actor); this.command = command; this.eligible = eligible; }
         internal bool Matches(EconomyCommand other) => eligible && command.Actor == other.Actor &&
@@ -69,6 +71,12 @@ namespace NightWatch.Simulation
                 actors[index] = observation;
                 present[index] = true;
             }
+        }
+        internal EconomyActorFacts[] CopyObservations()
+        {
+            var result = new System.Collections.Generic.List<EconomyActorFacts>();
+            for (var i = 0; i < present.Length; i++) if (present[i]) result.Add(actors[i]);
+            return result.ToArray();
         }
         internal bool Eligible(EconomyCommand command) => present[command.Actor - 1] && actors[command.Actor - 1].Matches(command);
     }
