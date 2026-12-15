@@ -3,3 +3,4 @@
 *.unity text eol=lf
 *.prefab text eol=lf
 # Add agreed Git LFS patterns before committing large binary assets.
+ArtSource/Blackpine/*.blend filter=lfs diff=lfs merge=lfs -text

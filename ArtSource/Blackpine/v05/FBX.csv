@@ -1,0 +1,22 @@
+Set,Meshes,Anchors,X m,Y m,Z m,Extent error mm,Texture images,Shape key objects,Reimport
+Bed_D,SM_Bed | SM_Mattress | SM_Sheets | SM_Pillows | COL_Mattress | COL_Bed | COL_SideRail | COL_TurnedLeg | COL_TurnedLeg.001 | COL_SideRail.001 | COL_TurnedLeg.002 | COL_TurnedLeg.003,0,2.2172,2.384,1.436,0.000119,9,,PASS
+Bed_frame,SM_Bed | COL_Bed | COL_SideRail | COL_TurnedLeg | COL_TurnedLeg.001 | COL_SideRail.001 | COL_TurnedLeg.002 | COL_TurnedLeg.003,0,2.06,2.384,1.436,0.000119,4,,PASS
+Mattress,SM_Mattress | COL_Mattress,0,1.9861,2.1114,0.2343,0.000209,3,,PASS
+Sheets,SM_Sheets,0,2.2172,2.0753,0.4648,0.000179,4,,PASS
+Pillows,SM_Pillows,0,1.84,0.547,0.2231,6e-05,3,,PASS
+Bed_S,SM_Bed.001 | SM_Mattress.001 | SM_Sheets.001 | SM_Pillows.001 | COL_Mattress.001 | COL_Bed.001 | COL_SideRail.002 | COL_TurnedLeg.004 | COL_TurnedLeg.005 | COL_SideRail.003 | COL_TurnedLeg.006 | COL_TurnedLeg.007,0,1.3333,2.384,1.436,0.000119,9,,PASS
+Armchair,SM_Armchair | SM_Cushion | COL_Armchair | COL_ChairBack | COL_ChairArm | COL_ChairArm.001 | SM_Throw,0,1.0862,1.0258,1.4788,0.0,5,SM_Cushion,PASS
+Throw,SM_Throw,0,0.4876,0.9995,1.2379,0.000169,2,,PASS
+Shelf_lantern,SM_Lantern.002 | SM_Guard.002 | SM_LanternFlame.002,1,0.2757,0.26,0.528,0.0,6,SM_LanternFlame.002,PASS
+Pendant_lantern,SM_Lantern.006 | SM_Guard.006 | SM_LanternFlame.006,1,0.2757,0.26,0.528,0.0,6,SM_LanternFlame.006,PASS
+Unlit_lantern,SM_Lantern.009 | SM_Guard.009,1,0.2757,0.26,0.528,0.0,5,,PASS
+Table_lamp,SM_Oil | SM_LampShade,1,0.4604,0.4604,0.551,0.0,4,,PASS
+Candle,SM_Candle | SM_Wax | SM_CandleFlame,1,0.166,0.166,0.322,0.0,5,SM_CandleFlame | SM_Wax,PASS
+Rug,SM_Kilim | SM_RugFringe,0,4.6601,4.6969,0.0512,0.000753,2,,PASS
+Curtains,SM_LinenPanel | SM_LinenPanel.001 | SM_LinenPanel.002 | SM_LinenPanel.003 | SM_LinenPanel.004 | SM_LinenPanel.005 | SM_LinenPanel.006 | SM_Drapes,0,3.196,0.1273,2.2178,0.000343,8,,PASS
+Folded_towels,SM_FoldedTowels,0,0.4021,0.3703,0.2339,3e-05,2,,PASS
+Hanging_clothes,SM_Coat.001 | SM_Shirt.001 | SM_Skirt.001,0,2.1703,0.125,1.193,6e-05,7,,PASS
+Radio,SM_Wireless | SM_Tuning,1,0.7,0.372,0.471,6e-05,4,,PASS
+Typewriter,SM_ManualTypewriter,1,0.58,0.389,0.425,0.0,4,,PASS
+Lectern,SM_ReadingStand,1,0.89,0.6557,1.3376,0.000133,6,,PASS
+Book,SM_Book_Open,1,0.636,0.5392,0.2288,6e-05,6,,PASS

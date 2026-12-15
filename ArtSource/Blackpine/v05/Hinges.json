@@ -1,0 +1,128 @@
+{
+  "SM_Lantern.003": {
+    "axis": "X",
+    "world_pivot": [
+      10.0,
+      1.0,
+      -0.9200000762939453
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.004": {
+    "axis": "X",
+    "world_pivot": [
+      4.829999923706055,
+      8.0,
+      -0.7200000286102295
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.005": {
+    "axis": "X",
+    "world_pivot": [
+      12.399999618530273,
+      4.900000095367432,
+      5.829999923706055
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.006": {
+    "axis": "X",
+    "world_pivot": [
+      4.550000190734863,
+      12.300000190734863,
+      2.740000009536743
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.007": {
+    "axis": "X",
+    "world_pivot": [
+      17.399999618530273,
+      12.359999656677246,
+      2.7699999809265137
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.008": {
+    "axis": "X",
+    "world_pivot": [
+      16.0,
+      4.46999979019165,
+      2.7300000190734863
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.009": {
+    "axis": "X",
+    "world_pivot": [
+      8.0,
+      8.0,
+      10.739999771118164
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.010": {
+    "axis": "X",
+    "world_pivot": [
+      14.0,
+      8.0,
+      10.739999771118164
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  },
+  "SM_Lantern.011": {
+    "axis": "X",
+    "world_pivot": [
+      5.5,
+      8.0,
+      10.739999771118164
+    ],
+    "limits_degrees": [
+      -8,
+      8
+    ],
+    "rest": 0,
+    "runtime": false
+  }
+}

@@ -1,0 +1,142 @@
+Object,Action,X,Y,Z
+WIN_Hall,open / board,1.25,0.15,0.83
+DOOR_Front_01,open / board / lock,3.79,0.15,0.0
+WIN_Hall.001,open / board,6.25,0.15,0.83
+WIN_Stair,open / board,10.25,0.15,0.83
+WIN_Dining,open / board,15.25,0.15,0.83
+WIN_Laundry,open / board,19.75,0.15,0.83
+WIN_Hall_N,open / board,2.25,15.85,0.83
+WIN_Hall_N.001,open / board,6.25,15.85,0.83
+WIN_Kitchen_01,open / board,14.25,15.85,0.83
+DOOR_Kitchen_Back,open / board / lock,19.79,15.85,0.0
+WIN_West,open / board,0.15,2.25,0.83
+WIN_West.001,open / board,0.15,11.25,0.83
+DOOR_Laundry_Side_01,open / board / lock,21.85,2.99,0.0
+WIN_Pantry,open / board,21.85,10.25,0.83
+WIN_Bath,open / board,0.75,0.15,4.89
+WIN_Bed1,open / board,5.25,0.15,4.53
+WIN_Landing,open / board,10.25,0.15,4.53
+WIN_Bed2,open / board,15.25,0.15,4.53
+WIN_Closet,open / board,19.75,0.15,4.53
+WIN_Linen,open / board,1.25,15.85,4.53
+WIN_Bath_Common,open / board,5.25,15.85,4.89
+WIN_Utility,open / board,15.25,15.85,4.53
+WIN_Storage,open / board,19.75,15.85,4.53
+WIN_Bath_W,open / board,0.15,3.25,4.89
+WIN_Linen_W,open / board,0.15,11.25,4.53
+WIN_Closet_E,open / board,21.85,3.25,4.53
+WIN_Storage_E,open / board,21.85,11.25,4.53
+INT_Grate,open / board / lock,10.0,15.85,-2.25
+DOOR_Hall,open / board,9.0,2.29,0.0
+DOOR_HallNorth,open / board,9.0,11.29,0.0
+DOOR_Dining,open / board,13.0,2.29,0.0
+DOOR_Kitchen,open / board,13.0,11.29,0.0
+DOOR_Wash,open / board,19.0,2.89,0.0
+DOOR_Pantry,open / board,13.79,8.5,0.0
+DOOR_Link,open / board,19.99,8.5,0.0
+DOOR_Master,open / board,9.0,2.29,3.7
+DOOR_Bath,open / board,9.0,11.29,3.7
+DOOR_Twin,open / board,13.0,2.29,3.7
+DOOR_Utility,open / board,13.0,11.29,3.7
+DOOR_Ensuite,open / board,3.0,3.29,3.7
+DOOR_Linen,open / board,4.0,11.29,3.7
+DOOR_Closet,open / board,19.0,3.29,3.7
+DOOR_Storage,open / board,19.0,11.29,3.7
+DOOR_LinenLink,open / board,2.91,8.0,3.7
+DOOR_Workshop,open / board,15.29,8.0,3.7
+DOOR_Stock,open / board,19.79,8.0,3.7
+DOOR_Cellar,open / board,9.0,2.29,-2.9
+DOOR_Cage,open / board,9.0,6.29,-2.9
+DOOR_Tunnel,open / board,9.0,12.29,-2.9
+DOOR_Store,open / board,10.29,5.0,-2.9
+DOOR_Escape,open / board,10.29,10.5,-2.9
+INT_Trapdoor_Basement,hinge Y / climb,11.0,1.5,0.0
+INT_Trapdoor_Attic,hinge Y / climb,10.25,14.0,6.9
+INT_Attic_Ladder,fold X / climb,11.0,14.84,6.9
+WIN_Dormer,open / board,10.25,-0.8,7.73
+WIN_Dormer.001,open / board,10.25,16.8,7.73
+SM_Wardrobe,hide / disable body proxy,8.28,8.33,0.0
+INT_Armoire,hinge Z / hide,7.82,9.19,0.0
+INT_Armoire.001,hinge Z / hide,7.82,7.47,0.0
+SM_Chair_Dining,move,15.21,3.99,0.0
+SM_Chair_Dining.001,move,15.21,4.95,0.0
+SM_Chair_Dining.002,move,16.0,3.2,0.0
+SM_Chair_Dining.003,move,16.79,3.99,0.0
+SM_Chair_Dining.004,move,16.79,4.95,0.0
+SM_Chair_Dining.005,move,16.0,5.74,0.0
+SM_Soap,loot / Soap,19.35,5.28,0.0
+SM_Soap.001,loot / Soap,19.35,6.88,0.0
+SM_Cabinet,loot / Cabinet,21.4,10.06,0.0
+SM_Cabinet.001,loot / Cabinet,21.4,12.13,0.0
+SM_Cabinet.002,loot / Cabinet,21.4,14.25,0.0
+SM_Pantry,loot / Pantry,13.42,9.99,0.0
+SM_Pantry.001,loot / Pantry,13.42,14.29,0.0
+INT_Chest_Lid,loot / hinge X,9.3,4.62,4.34
+SM_LinenCabinet,loot / LinenCabinet,9.4,14.58,3.7
+SM_Bed,hide / prone,6.36,6.32,3.7
+SM_Bed.001,hide / prone,14.61,6.32,3.7
+INT_Chest_Lid.001,loot / hinge X,14.61,4.96,4.34
+SM_Bed.002,hide / prone,17.32,6.32,3.7
+INT_Chest_Lid.002,loot / hinge X,17.32,4.96,4.34
+SM_Wardrobe.001,hide / disable body proxy,3.81,1.73,3.7
+INT_Armoire.002,hinge Z / hide,4.27,0.87,3.7
+INT_Armoire.003,hinge Z / hide,4.27,2.59,3.7
+SM_Wardrobe.002,hide / disable body proxy,18.34,1.73,3.7
+INT_Armoire.004,hinge Z / hide,17.88,2.59,3.7
+INT_Armoire.005,hinge Z / hide,17.88,0.87,3.7
+SM_Chair_Dining.006,move,15.64,1.94,3.7
+INT_DeskDrawer,slide Y,15.64,0.74,4.31
+INT_Trunk_Lid,loot / hinge X,20.51,1.48,4.34
+SM_Closet,loot / Closet,19.38,2.0,3.7
+SM_Towels,loot / Towels,0.61,2.51,3.7
+SM_Towels.001,loot / Towels,5.56,10.52,3.7
+SM_Blankets,loot / Blankets,0.64,9.72,3.7
+SM_Blankets.001,loot / Blankets,0.64,14.3,3.7
+INT_Chest_Lid.003,loot / hinge X,2.48,15.38,4.34
+SM_Crate,loot / crate,1.64,9.14,3.7
+SM_Crate.001,loot / crate,1.69,10.16,3.7
+INT_ToolRack,loot / craft,15.62,15.0,4.61
+SM_Hemp,climb / take,15.3,15.0,4.62
+INT_ToolRack.001,loot / craft,4.6,15.0,-1.99
+SM_Hemp.001,climb / take,4.28,15.0,-1.98
+SM_Stores,loot / Stores,13.49,9.92,3.7
+SM_Stores.001,loot / Stores,18.54,14.32,3.7
+SM_Stores.002,loot / Stores,1.0,2.4,-2.9
+SM_Stores.003,loot / Stores,1.0,8.0,-2.9
+SM_Stores.004,loot / Stores,1.0,13.36,-2.9
+SM_Stores.005,loot / Stores,8.47,10.0,-2.9
+SM_Stores.006,loot / Stores,12.59,7.78,-2.9
+SM_Crate.002,loot / crate,21.17,14.71,3.7
+SM_Crate.003,loot / crate,21.17,14.71,4.61
+SM_Crate.004,loot / crate,20.17,14.71,3.7
+SM_Crate.005,loot / crate,21.14,9.41,3.7
+SM_Crate.006,loot / crate,21.14,9.41,4.61
+SM_Crate.007,loot / crate,20.14,9.41,3.7
+SM_Crate.008,loot / crate,17.44,9.47,3.7
+SM_Crate.009,loot / crate,17.44,9.47,4.61
+SM_Crate.010,loot / crate,16.44,9.47,3.7
+SM_Crate.011,loot / crate,2.18,12.3,-2.9
+SM_Crate.012,loot / crate,2.18,12.3,-1.99
+SM_Crate.013,loot / crate,1.18,12.3,-2.9
+SM_Crate.014,loot / crate,7.63,1.17,-2.9
+SM_Crate.015,loot / crate,7.63,1.17,-1.99
+SM_Crate.016,loot / crate,6.63,1.17,-2.9
+SM_Crate.017,loot / crate,4.0,4.0,6.9
+SM_Crate.018,loot / crate,4.0,4.0,7.81
+SM_Crate.019,loot / crate,3.0,4.0,6.9
+SM_Crate.020,loot / crate,17.0,12.0,6.9
+SM_Crate.021,loot / crate,17.0,12.0,7.81
+SM_Crate.022,loot / crate,16.0,12.0,6.9
+SM_Crate.023,loot / crate,17.0,4.0,6.9
+SM_Crate.024,loot / crate,17.0,4.0,7.81
+SM_Crate.025,loot / crate,16.0,4.0,6.9
+SM_Hemp.002,climb / take,20.0,14.71,4.31
+SM_Hemp.003,climb / take,14.45,13.71,4.31
+SM_Hemp.004,climb / take,6.53,9.0,-2.29
+SM_Hemp.005,climb / take,5.0,12.0,7.51
+INT_AtticTrunk_Lid,loot / hinge X,4.0,2.98,7.54
+INT_AtticTrunk_Lid.001,loot / hinge X,6.0,2.98,7.54
+INT_AtticTrunk_Lid.002,loot / hinge X,18.3,14.13,7.54
+INT_AtticTrunk_Lid.003,loot / hinge X,4.31,13.63,7.54
+INT_EscapeRope,deploy / climb,6.0,-0.26,4.47
+INT_EscapeRope.001,deploy / climb,16.0,-0.26,4.47
