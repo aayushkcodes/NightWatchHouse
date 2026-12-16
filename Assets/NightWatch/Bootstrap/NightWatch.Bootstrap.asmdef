@@ -1,4 +1,12 @@
 {
   "name": "NightWatch.Bootstrap",
-  "rootNamespace": "NightWatch.Bootstrap"
+  "rootNamespace": "NightWatch.Bootstrap",
+  "references": [
+    "NightWatch.Contracts",
+    "NightWatch.Fixtures",
+    "NightWatch.Network",
+    "Unity.Netcode.Runtime",
+    "Unity.Collections",
+    "com.rlabrecque.steamworks.net"
+  ]
 }
