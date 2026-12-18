@@ -27,7 +27,7 @@ if ($BundledMonoEditorData) {
     $nunitLite = Join-Path $NUnitLiteDirectory 'nunitlite.dll'
     $pure = Join-Path $spikeScratch 'Tests/Pure.dll'
     $testExe = Join-Path $spikeScratch 'Tests/Tests.exe'
-    $pureSources = @(foreach ($folder in @('Contracts','Fixtures','Network/Roster','Network/Replication')) {
+    $pureSources = @(foreach ($folder in @('Contracts','Fixtures','Network/Roster','Network/Replication','Network/Voice')) {
         Get-ChildItem (Join-Path $project $folder) -Filter '*.cs' | ForEach-Object FullName
     })
     $testSources = @(foreach ($folder in @('Contracts','Fixtures','Network')) {
@@ -50,6 +50,7 @@ if ($BundledMonoEditorData) {
     <Compile Include="$xmlRepo/Assets/NightWatch/Fixtures/*.cs" />
     <Compile Include="$xmlRepo/Assets/NightWatch/Network/Roster/*.cs" />
     <Compile Include="$xmlRepo/Assets/NightWatch/Network/Replication/*.cs" />
+    <Compile Include="$xmlRepo/Assets/NightWatch/Network/Voice/*.cs" />
   </ItemGroup>
 </Project>
 "@ | Set-Content (Join-Path $spikeScratch 'Pure/Pure.csproj')
@@ -70,7 +71,7 @@ if ($BundledMonoEditorData) {
 }
 if ($LASTEXITCODE -ne 0) { throw 'Scratch tests failed.' }
 [xml]$spikeResults = Get-Content -LiteralPath $resultFile
-$expectedTests = 73
+$expectedTests = 98
 if ($spikeResults.'test-run'.result -ne 'Passed' -or [int]$spikeResults.'test-run'.total -ne $expectedTests -or [int]$spikeResults.'test-run'.passed -ne $expectedTests -or [int]$spikeResults.'test-run'.failed -ne 0 -or [int]$spikeResults.'test-run'.skipped -ne 0) {
     throw 'Missing cases or incomplete NUnit run.'
 }

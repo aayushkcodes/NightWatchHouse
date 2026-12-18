@@ -7,6 +7,7 @@ using NightWatch.Fixtures;
 using NightWatch.Network.Replication;
 using NightWatch.Network.Roster;
 using NightWatch.Network.Steam;
+using NightWatch.Network.Voice;
 using Steamworks;
 using Unity.Collections;
 using Unity.Netcode;
@@ -19,12 +20,16 @@ namespace NightWatch.Bootstrap
     {
         private const string Channel = "NightWatch.Play.1";
         private readonly Queue<string> lines = new Queue<string>();
+        private readonly Dictionary<ulong, ulong> approvedVoiceIds = new Dictionary<ulong, ulong>();
+        private readonly HashSet<PlayerId> mutedSpeakers = new HashSet<PlayerId>();
         private SteamRuntime steam;
         private SteamLobbyService lobby;
         private NetworkManager manager;
         private SteamSocketsTransport transport;
         private PlayHost playHost;
         private PlayClient client;
+        private SteamVoiceDevice voiceDevice;
+        private HarnessVoiceSession voice;
         private SpikePacket view;
         private CommandEnvelope pending;
         private ulong localSteam;
@@ -32,6 +37,8 @@ namespace NightWatch.Bootstrap
         private string lobbyText = "";
         private string status = "Initializing";
         private bool failed, ending, hostWasLost, fixtureSightBlocked;
+        private bool openMic, micMuted;
+        private bool voiceFocused = true;
         private Vector2 scroll;
         private void Start()
         {
@@ -43,9 +50,15 @@ namespace NightWatch.Bootstrap
                 string root = Application.isEditor ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Application.dataPath);
                 Directory.SetCurrentDirectory(root);
                 steam.Initialize(root); localSteam = SteamUser.GetSteamID().m_SteamID;
+                voiceDevice = new SteamVoiceDevice();
+                if (FindFirstObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
                 lobby = new SteamLobbyService(); lobby.Log += Log;
                 lobby.Connected += hosting => TryAction(() => BeginNetwork(hosting));
-                lobby.HostLost += reason => { hostWasLost = true; status = reason; Log(reason); if (manager != null) manager.Shutdown(); };
+                lobby.HostLost += reason =>
+                {
+                    StopVoice(); hostWasLost = true; status = reason; Log(reason);
+                    if (manager != null) manager.Shutdown();
+                };
                 var go = new GameObject("NetSpike Network");
                 transport = go.AddComponent<SteamSocketsTransport>();
                 manager = go.AddComponent<NetworkManager>();
@@ -68,6 +81,8 @@ namespace NightWatch.Bootstrap
         private void BeginNetwork(bool hosting)
         {
             if (manager.IsListening || manager.ShutdownInProgress) { Log("Wait for network shutdown before joining"); return; }
+            StopVoice();
+            approvedVoiceIds.Clear();
             hostWasLost = false; ending = false; view = null; pending = null; fixtureSightBlocked = false;
             client = new PlayClient(HostCommandGateway.Player(localSteam), new StopwatchClock(), SendServer);
             client.Subscribe(e => Log($"EVENT {e.Sequence} tick={e.SimulationTick} {e.Kind}"));
@@ -97,6 +112,12 @@ namespace NightWatch.Bootstrap
                 if (!manager.StartClient()) { lobby.Leave(); throw new InvalidOperationException("NGO StartClient failed"); }
             }
             manager.CustomMessagingManager.RegisterNamedMessageHandler(Channel, Receive);
+            Func<PlayerId, VoiceFacts?> hostFacts = hosting ? new Func<PlayerId, VoiceFacts?>(HostVoiceFacts) : null;
+            voice = new HarnessVoiceSession(manager, HostCommandGateway.Player(localSteam), voiceDevice,
+                transform, mutedSpeakers, RenderedVoiceMix, hostFacts);
+            voice.Capture.SetMode(openMic ? VoiceMode.OpenMic : VoiceMode.PushToTalk);
+            voice.Capture.SetLocalMuted(micMuted);
+            if (hosting) voice.Join(NetworkManager.ServerClientId, HostCommandGateway.Player(localSteam));
             status = hosting ? "Hosting; waiting for ready players" : "Connecting to original host " + lobby.OriginalHost;
             Log(status);
         }
@@ -111,30 +132,41 @@ namespace NightWatch.Bootstrap
                 playHost.Connect(id, steamId, out reason);
             response.Approved = allowed; response.CreatePlayerObject = false; response.Pending = false;
             response.Reason = allowed ? "" : reason;
-            if (!allowed) transport.SetRemoteCloseReason(steamId, reason);
+            if (allowed) approvedVoiceIds[id] = steamId;
+            else transport.SetRemoteCloseReason(steamId, reason);
             Log("Approval " + steamId + ": " + (allowed ? "accepted" : reason));
         }
 
         private void OnConnected(ulong id)
         {
             Log("NGO connected " + id);
-            if (manager.IsServer) playHost?.SendFull(id);
+            if (!manager.IsServer) return;
+            playHost?.SendFull(id);
+            if (approvedVoiceIds.TryGetValue(id, out ulong steamId))
+            {
+                approvedVoiceIds.Remove(id);
+                voice?.Join(id, HostCommandGateway.Player(steamId));
+            }
         }
 
         private void OnDisconnected(ulong id)
         {
+            approvedVoiceIds.Remove(id);
             if (playHost != null && id != NetworkManager.ServerClientId && !ending)
             {
                 playHost.Disconnect(id);
+                voice?.Leave(id);
                 Log("Shared grace remaining " + playHost.Roster.GraceRemaining.ToString("F1"));
             }
             else if (playHost == null)
             {
+                StopVoice();
                 string reason = manager.DisconnectReason;
                 if (string.IsNullOrWhiteSpace(reason)) reason = transport.LastDisconnectReason;
                 status = hostWasLost ? status : "Disconnected: " + (string.IsNullOrWhiteSpace(reason) ? "host unavailable or connection lost; use Reconnect" : reason);
                 Log(status); view = null; client = null;
             }
+            else if (id == NetworkManager.ServerClientId) StopVoice();
         }
 
         private void Update()
@@ -145,6 +177,8 @@ namespace NightWatch.Bootstrap
                 steam.Pump();
                 if (manager == null) return;
                 if (!ending && manager.IsConnectedClient) client?.Pump();
+                if (voice == null) voiceDevice?.DiscardPending();
+                else voice.Pump(!ending && manager.IsConnectedClient && view != null && view.Started);
                 if (!manager.IsServer || playHost == null) return;
                 if (ending)
                 {
@@ -184,7 +218,7 @@ namespace NightWatch.Bootstrap
         {
             if (packet.Kind == SpikeMessage.End)
             {
-                hostWasLost = true; status = packet.Text; Log(status); view = null; client = null;
+                StopVoice(); hostWasLost = true; status = packet.Text; Log(status); view = null; client = null;
                 if (!manager.IsServer) manager.Shutdown();
                 return;
             }
@@ -225,6 +259,30 @@ namespace NightWatch.Bootstrap
         private static bool InFixtureBounds(WorldVector point) =>
             point.Y == 0 && Math.Abs(point.X) <= 12 && Math.Abs(point.Z) <= 12;
 
+        private VoiceFacts? HostVoiceFacts(PlayerId player)
+        {
+            foreach (var slot in playHost.Roster.Slots)
+            {
+                if (slot.Connected && HostCommandGateway.Player(slot.SteamId).Equals(player))
+                    return new VoiceFacts(playHost.ReadPose(slot.SteamId).Position);
+            }
+            return null;
+        }
+
+        private VoiceMix RenderedVoiceMix(PlayerId speaker)
+        {
+            if (client == null || !client.TryReadPlayerPose(HostCommandGateway.Player(localSteam), out var listener) ||
+                !client.TryReadPlayerPose(speaker, out var source)) return default;
+            var right = new WorldVector(listener.Forward.Z, 0, -listener.Forward.X);
+            return VoiceSpatial.Evaluate(listener.Position, source.Position, right);
+        }
+
+        private void SetVoiceFixtureRange(ulong speaker, bool near)
+        {
+            playHost.TryRelocateHostPlayer(localSteam, new WorldVector(near ? 0 : -10, 0, 0));
+            playHost.TryRelocateHostPlayer(speaker, new WorldVector(near ? 1 : 10, 0, 0));
+        }
+
         private WorldFacts CaptureFixtureFacts(long tick, IReadOnlyList<PoseFact> poses)
         {
             var reach = poses.Select(pose => new ReachFact(pose.Player, InitialAnchors.FrontDoor,
@@ -235,7 +293,7 @@ namespace NightWatch.Bootstrap
         private void EndHost(string reason)
         {
             if (manager == null || !manager.IsServer || ending) return;
-            ending = true; playHost?.Roster.End(reason); lobby.MarkEnded();
+            ending = true; StopVoice(); playHost?.Roster.End(reason); lobby.MarkEnded();
             Broadcast(new SpikePacket { Kind = SpikeMessage.End, Text = reason });
             status = reason; endingAt = Time.realtimeSinceStartupAsDouble + 0.5;
         }
@@ -272,13 +330,14 @@ namespace NightWatch.Bootstrap
             if (GUILayout.Button("Move +X", GUILayout.Height(34))) client.SetMovement(new WorldVector(1, 0, 0));
             GUI.enabled = manager != null && manager.IsListening && !ending;
             if (GUILayout.Button("Drop connection", GUILayout.Height(34)))
-            { if (manager.IsServer) EndHost("Host exited; session ended (no host migration)"); else { manager.Shutdown(); view = null; Log("Local drop; click Reconnect within shared grace"); } }
+            { if (manager.IsServer) EndHost("Host exited; session ended (no host migration)"); else { StopVoice(); manager.Shutdown(); view = null; Log("Local drop; click Reconnect"); } }
             GUI.enabled = !failed && manager != null && !manager.IsListening && !manager.ShutdownInProgress && lobby != null && lobby.Lobby.IsValid() && !hostWasLost;
             if (GUILayout.Button("Reconnect", GUILayout.Height(34))) TryAction(() => BeginNetwork(false));
             GUI.enabled = !failed && manager != null && !manager.IsListening && !manager.ShutdownInProgress && lobby != null;
             if (GUILayout.Button("Leave / reset", GUILayout.Height(34))) { lobby.Leave(); view = null; status = "Steam ready"; }
             GUILayout.EndHorizontal(); GUI.enabled = true;
             if (lobby != null) GUILayout.Label("Lobby " + lobby.Lobby.m_SteamID + " / original host " + lobby.OriginalHost);
+            DrawVoiceControls();
             if (view != null)
             {
                 GUILayout.Label($"Shared reconnect budget: {view.Grace:F1}s / next command: {view.NextSequence} / tick: {view.Snapshot.SimulationTick}");
@@ -288,13 +347,71 @@ namespace NightWatch.Bootstrap
                 {
                     var player = HostCommandGateway.Player(slot.SteamId);
                     string position = slot.Connected && client.TryReadPose(player, out var corrected) ? $"   x={corrected.X:F2} m" : "";
+                    GUILayout.BeginHorizontal();
                     GUILayout.Label($"{slot.SteamId}   connected={slot.Connected}   ready={slot.Ready}   expired={slot.Expired}{position}");
+                    if (voice != null && slot.Connected && slot.SteamId != localSteam) DrawSpeakerControls(slot.SteamId, player);
+                    GUILayout.EndHorizontal();
                 }
             }
             if (manager != null && manager.IsServer && playHost != null)
                 fixtureSightBlocked = GUILayout.Toggle(fixtureSightBlocked, "Block host front door line of sight");
             scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(420)); foreach (string line in lines) GUILayout.Label(line); GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private void DrawVoiceControls()
+        {
+            if (voice == null) return;
+            GUILayout.BeginHorizontal();
+            bool nextOpen = GUILayout.Toggle(openMic, "Open mic");
+            if (nextOpen != openMic)
+            {
+                openMic = nextOpen;
+                voice.Capture.SetMode(openMic ? VoiceMode.OpenMic : VoiceMode.PushToTalk);
+            }
+            bool nextMuted = GUILayout.Toggle(micMuted, "Mute my mic");
+            if (nextMuted != micMuted)
+            {
+                micMuted = nextMuted;
+                voice.Capture.SetLocalMuted(micMuted);
+            }
+            GUI.enabled = voiceFocused && !openMic && !micMuted && view != null && view.Started;
+            bool held = GUILayout.RepeatButton("Hold to talk");
+            if (Event.current.type == EventType.Repaint || Event.current.rawType == EventType.MouseUp)
+                voice.Capture.SetPtt(GUI.enabled && held && Event.current.rawType != EventType.MouseUp);
+            GUI.enabled = true;
+            var capture = voice.Capture;
+            GUILayout.Label($"Mic {capture.MicLevel:P0}   {(capture.IsSpeaking ? "Speaking" : capture.IsCapturing ? "Listening" : "Idle")}");
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawSpeakerControls(ulong steamId, PlayerId player)
+        {
+            var mix = RenderedVoiceMix(player);
+            bool isMuted = mutedSpeakers.Contains(player);
+            bool next = GUILayout.Toggle(isMuted, "Mute");
+            if (next != isMuted) voice.SetListenerMuted(player, next);
+            var range = mix.Gain == 0 ? "Far" : mix.Gain >= .999f ? "Near" : "Falloff";
+            GUILayout.Label(voice.IsSpeaking(player) ? range + " · Speaking" : range);
+            if (playHost != null)
+            {
+                if (GUILayout.Button("Near")) SetVoiceFixtureRange(steamId, near: true);
+                if (GUILayout.Button("Far")) SetVoiceFixtureRange(steamId, near: false);
+            }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            voiceFocused = focused;
+            if (!focused) voice?.Capture.SetPtt(false);
+        }
+
+        private void OnDisable() => voice?.Capture.SetConnected(false);
+
+        private void StopVoice()
+        {
+            voice?.Dispose();
+            voice = null;
         }
         private void TryAction(Action action) { try { action(); } catch (Exception ex) { status = ex.Message; Log(status); } }
         private void OnApplicationQuit()
@@ -306,6 +423,7 @@ namespace NightWatch.Bootstrap
         private void OnDestroy() => Cleanup();
         private void Cleanup()
         {
+            StopVoice();
             if (manager != null)
             {
                 manager.ConnectionApprovalCallback -= Approve;
