@@ -101,6 +101,16 @@ namespace NightWatch.Network.Replication
 
         public long NextSequence(ulong steamId) => players.TryGetValue(steamId, out var peer) ? peer.CommandSequence + 1 : 1;
         public PoseFact ReadPose(ulong steamId) => players[steamId].Pose;
+
+        /// <summary>Host-only correction for a trusted, in-bounds relocation.</summary>
+        public bool TryRelocateHostPlayer(ulong steamId, WorldVector position)
+        {
+            if (!players.TryGetValue(steamId, out var peer) || !peer.Online || !inBounds(position)) return false;
+            peer.Position = position;
+            peer.Input = peer.Velocity = default;
+            peer.InputUntil = 0;
+            return true;
+        }
         public PlayReason LastMovementRejection(ulong steamId) => players[steamId].MovementReason;
 
         public void Receive(ulong connection, SpikePacket packet)
@@ -131,7 +141,8 @@ namespace NightWatch.Network.Replication
             if (Roster.EndReason != null) return;
             var now = clock.Seconds;
             if (Roster.CanStart && Roster.Start()) nextStep = now + StepSeconds;
-            if (!Roster.Started || Roster.Paused)
+            bool frozen = !Roster.Started || Roster.Paused;
+            if (frozen)
             {
                 nextStep = now + StepSeconds;
                 foreach (var peer in connections.Values)
@@ -151,10 +162,7 @@ namespace NightWatch.Network.Replication
                 tick++;
                 StepAuthority();
                 PublishAuthorityEvents();
-                var posePacket = new SpikePacket { Kind = SpikeMessage.Poses, Run = Run, Epoch = Epoch,
-                    Cursor = ++poseSequence, HostSeconds = stepTime, Poses = OnlinePoses() };
-                foreach (var peer in connections.Values.Where(x => x.Initialized).ToArray())
-                    send(peer.Connection, posePacket);
+                PublishPoses(stepTime);
             }
 
             if (now >= nextSnapshot)
@@ -162,7 +170,17 @@ namespace NightWatch.Network.Replication
                 nextSnapshot = now + .1;
                 foreach (var peer in connections.Values.Where(x => x.Initialized).ToArray())
                     SendSnapshot(peer, false);
+                // Ready and rejoining listeners still need current spatial anchors during a frozen tick.
+                if (frozen) PublishPoses(now);
             }
+        }
+
+        private void PublishPoses(double hostSeconds)
+        {
+            var packet = new SpikePacket { Kind = SpikeMessage.Poses, Run = Run, Epoch = Epoch,
+                Cursor = ++poseSequence, HostSeconds = hostSeconds, Poses = OnlinePoses() };
+            foreach (var peer in connections.Values.Where(x => x.Initialized).ToArray())
+                send(peer.Connection, packet);
         }
 
         public void SendFull(ulong connection)

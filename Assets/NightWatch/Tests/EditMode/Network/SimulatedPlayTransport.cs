@@ -21,18 +21,22 @@ namespace NightWatch.Tests.EditMode.Network
 
         public void Send(SpikePacket packet, Action<SpikePacket> receive, double? delay = null)
         {
+            SendBytes(SpikeWire.Encode(packet), bytes => receive(SpikeWire.Decode(bytes)), delay);
+        }
+
+        public void SendBytes(byte[] bytes, Action<byte[]> receive, double? delay = null)
+        {
             if (random.NextDouble() < Loss)
             {
                 Dropped++;
                 return;
             }
 
-            byte[] bytes = SpikeWire.Encode(packet);
             double due = Seconds + Math.Max(0, (delay ?? Delay) + (2 * random.NextDouble() - 1) * Jitter);
             if (random.NextDouble() < Reorder) due += Delay * 2;
-            queue.Add((due, ++order, () => receive(SpikeWire.Decode(bytes))));
+            queue.Add((due, ++order, () => receive(bytes)));
             if (random.NextDouble() < Duplication)
-                queue.Add((due + 0.002, ++order, () => receive(SpikeWire.Decode(bytes))));
+                queue.Add((due + 0.002, ++order, () => receive(bytes)));
         }
 
         public void Advance(double seconds, Action pump = null)
