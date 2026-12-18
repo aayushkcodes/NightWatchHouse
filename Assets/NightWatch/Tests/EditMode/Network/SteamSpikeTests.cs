@@ -49,22 +49,23 @@ namespace NightWatch.Tests.EditMode.Network
         [Test] public void PregameDisconnectReleasesSlotAndDoesNotSpendBudget()
         { Join(10); Join(20); roster.Disconnect(20); clock.Now = 100; Assert.That(roster.GraceRemaining, Is.EqualTo(60)); Join(30); Assert.That(roster.Slots.Count, Is.EqualTo(2)); }
         [TestCase(30, true)] [TestCase(59.999, true)] [TestCase(60, false)] [TestCase(65, false)]
-        public void RejoinUsesMonotonicSharedDeadline(double seconds, bool allowed)
+        public void RejoinUsesMonotonicReservationDeadline(double seconds, bool allowed)
         { StartPair(); roster.Disconnect(20); clock.Now = seconds; Assert.That(roster.Join(20, out _), Is.EqualTo(allowed)); }
         [Test] public void HealthyTimeDoesNotReplenishBudget()
         {
             StartPair(); roster.Disconnect(20); clock.Now = 30; Assert.That(roster.Join(20, out _), Is.True);
             clock.Now = 200; Assert.That(roster.GraceRemaining, Is.EqualTo(30));
-            roster.Disconnect(20); clock.Now = 231; Assert.That(roster.Join(20, out _), Is.False);
+            roster.Disconnect(20); clock.Now = 231; Assert.That(roster.GraceRemaining, Is.Zero);
+            Assert.That(roster.Join(20, out _), Is.True);
         }
         [Test] public void ConcurrentDisconnectsShareWallTimeRatherThanSpendTwice()
         {
             Join(10); Join(20); Join(30); foreach (ulong id in new ulong[] { 10, 20, 30 }) roster.SetReady(id, true); roster.Start();
             roster.Disconnect(20); clock.Now = 10; roster.Disconnect(30); clock.Now = 30;
             Assert.That(roster.GraceRemaining, Is.EqualTo(30)); Assert.That(roster.Join(20, out _), Is.True);
-            clock.Now = 60; Assert.That(roster.Join(30, out _), Is.False); Assert.That(roster.IsConnected(20), Is.True);
+            clock.Now = 60; Assert.That(roster.Join(30, out _), Is.True); Assert.That(roster.IsConnected(20), Is.True);
         }
-        [Test] public void LaterDropsAtZeroExpireImmediately()
+        [Test] public void InterruptedRunRejectsReconnectAfterLeaseExpires()
         {
             StartPair(); roster.Disconnect(20); clock.Now = 60; roster.Tick();
             Assert.That(roster.Join(20, out _), Is.False); Assert.That(roster.Join(30, out _), Is.False);

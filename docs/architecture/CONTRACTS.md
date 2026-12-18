@@ -384,3 +384,35 @@ duplicate completion and cancel/complete races; recipient privacy; ambient lamp
 versus verified target; reconnect without duplicate transients; all three endings;
 and route interval accounting with carried and stash-return stock. These are
 acceptance scenarios for the proposed API, **not tests claimed by schema 1**.
+
+## Authoritative play follow-up (schema 1)
+
+The play branch supplies the Network transport and host/client adapter described
+in [AUTHORITATIVE_PLAY.md](AUTHORITATIVE_PLAY.md). Shared Contracts and Fixtures
+stay at schema 1. The earlier sections describe the historical scaffold and the
+separate schema 2 proposal.
+
+- **B/C review pending.** `NightWatch.Play.1`, `PlayClient.ActionChanged`,
+  `PlayClient.TryReadPose`, and the `Network.Action.*` status cues are
+  Network-layer interfaces. A recipient's sequence covers public cues and that
+  player's private status cues. A publishes typed feedback separately from the
+  existing RunEvent fields, including original command version/run/epoch/sequence,
+  optional authority order, state and reason code. These keys and the bounded
+  replay/recent-state retention need B/C review before integration.
+- **B review pending.** `Cancel` uses the `sequence` argument for the sender's
+  still-active command at the same target. Enqueue consumes only admitted client
+  sequences. The authority rechecks gameplay and calls the proposed A-side
+  `ReportAction` callback for progress and outcomes. This callback supplies
+  states and reason codes. Percentages, deadline ticks, terminal acknowledgement
+  and a typed expiry/stock-return handoff remain schema 2 decisions.
+- **C review pending.** The host world provider supplies a companion bounds
+  predicate and captures instance-specific range, LOS and contacts in schema 1
+  `WorldFacts`. WorldFacts has no bounds field. Host corrections use planar
+  input and provisional 25 Hz movement limits. C owns the actual map query,
+  collision and safe re-entry inputs; B owns gameplay movement effects.
+- **A/B review pending.** Player leases last 60 seconds and share a separate
+  60-second real-time technical pause budget. Simulation can resume when two
+  players remain and the budget is exhausted. Below the minimum, suspension
+  holds through the latest eligible lease. Reconnect in the same run and epoch
+  preserves admitted sequence counters. The harness retains a fixture marker;
+  B owns health, inventory, action cancellation and timeout stock behavior.

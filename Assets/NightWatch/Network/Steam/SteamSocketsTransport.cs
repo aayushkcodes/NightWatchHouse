@@ -78,13 +78,14 @@ namespace NightWatch.Network.Steam
         public override void Send(ulong clientId, ArraySegment<byte> payload, NetworkDelivery networkDelivery)
         {
             if (!peers.TryGetValue(clientId, out var conn) || payload.Array == null) return;
-            // This spike intentionally upgrades all NGO delivery modes to one reliable ordered
-            // Steam channel. Separate unreliable/sequenced lanes are outside this harness.
-            int flags = Constants.k_nSteamNetworkingSend_Reliable;
+            // Play requests unreliable delivery for replaceable motion and pose messages.
+            bool unreliable = networkDelivery == NetworkDelivery.Unreliable;
+            int flags = unreliable ? Constants.k_nSteamNetworkingSend_UnreliableNoDelay : Constants.k_nSteamNetworkingSend_Reliable;
             var pin = GCHandle.Alloc(payload.Array, GCHandleType.Pinned);
             try
             {
                 var result = SteamNetworkingSockets.SendMessageToConnection(conn, IntPtr.Add(pin.AddrOfPinnedObject(), payload.Offset), (uint)payload.Count, flags, out _);
+                if (unreliable && (result == EResult.k_EResultIgnored || result == EResult.k_EResultLimitExceeded)) return;
                 if (result != EResult.k_EResultOK) Close(clientId, "Steam send failed: " + result, true);
             }
             finally { pin.Free(); }

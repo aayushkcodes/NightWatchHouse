@@ -17,8 +17,11 @@ namespace NightWatch.Network.Roster
         public bool Connected { get; internal set; }
         public bool Ready { get; internal set; }
         public bool Expired { get; internal set; }
+        internal double ReconnectDeadline { get; set; }
+
+        internal RosterSlot Copy() => (RosterSlot)MemberwiseClone();
     }
-    /// <summary>Spike connection policy only. No gameplay/recovery rules. Single host thread.</summary>
+    /// <summary>Session reservations and shared technical grace on the host thread.</summary>
     public sealed class RosterService
     {
         private readonly IMonotonicClock clock;
@@ -34,9 +37,10 @@ namespace NightWatch.Network.Roster
         public ulong Host { get; }
         public bool Started { get; private set; }
         public string EndReason { get; private set; }
-        public IReadOnlyList<RosterSlot> Slots => slots.Values.OrderBy(x => x.SteamId).ToArray();
+        public IReadOnlyList<RosterSlot> Slots => slots.Values.OrderBy(x => x.SteamId).Select(x => x.Copy()).ToArray();
         public int ConnectedCount => slots.Values.Count(x => x.Connected);
-        public bool Paused => Started && ConnectedCount < 2;
+        public bool Paused => Started && EndReason == null && (ConnectedCount < 2 ||
+            (grace > 0 && slots.Values.Any(IsReserved)));
         public double GraceRemaining { get { Tick(); return grace; } }
         public bool CanStart => EndReason == null && !Started && ConnectedCount >= 2 &&
             ConnectedCount <= 4 && slots.Values.All(x => x.Connected && x.Ready);
@@ -45,11 +49,17 @@ namespace NightWatch.Network.Roster
             double now = clock.Seconds;
             if (double.IsNaN(now) || double.IsInfinity(now) || now < lastTime)
                 throw new InvalidOperationException("Clock must be finite and monotonic.");
-            if (Started && EndReason == null && slots.Values.Any(x => !x.Connected && !x.Expired))
-                grace = Math.Max(0, grace - (now - lastTime));
+            if (Started && EndReason == null)
+            {
+                double latestDeadline = slots.Values.Where(IsReserved)
+                    .Select(x => x.ReconnectDeadline).DefaultIfEmpty(lastTime).Max();
+                grace = Math.Max(0, grace - Math.Max(0, Math.Min(now, latestDeadline) - lastTime));
+                foreach (var slot in slots.Values.Where(IsReserved))
+                    if (now >= slot.ReconnectDeadline) slot.Expired = true;
+                if (ConnectedCount < 2 && !slots.Values.Any(IsReserved))
+                    EndReason = "Session interrupted; reconnect lease expired";
+            }
             lastTime = now;
-            if (Started && grace <= 0)
-                foreach (var slot in slots.Values.Where(x => !x.Connected)) slot.Expired = true;
         }
         public bool Join(ulong steamId, out string reason)
         {
@@ -59,7 +69,7 @@ namespace NightWatch.Network.Roster
             else if (slots.TryGetValue(steamId, out var slot))
             {
                 if (slot.Connected) reason = "Identity already connected";
-                else if (slot.Expired) reason = "Reconnect grace expired";
+                else if (slot.Expired) reason = "Reconnect lease expired";
                 else { slot.Connected = true; slot.Ready = false; return true; }
             }
             else if (Started) reason = "Run started; only reserved identities may rejoin";
@@ -77,7 +87,12 @@ namespace NightWatch.Network.Roster
             if (steamId == Host) { End("Host exited; session ended (no host migration)"); return; }
             if (!slots.TryGetValue(steamId, out var slot) || !slot.Connected) return;
             if (!Started) slots.Remove(steamId);
-            else { slot.Connected = false; slot.Ready = false; slot.Expired = grace <= 0; }
+            else
+            {
+                slot.Connected = false;
+                slot.Ready = false;
+                slot.ReconnectDeadline = lastTime + 60;
+            }
         }
         public bool SetReady(ulong steamId, bool ready)
         {
@@ -87,6 +102,7 @@ namespace NightWatch.Network.Roster
         }
         public bool Start() { Tick(); if (!CanStart) return false; Started = true; return true; }
         public bool IsConnected(ulong steamId) => slots.TryGetValue(steamId, out var slot) && slot.Connected;
+        private static bool IsReserved(RosterSlot slot) => !slot.Connected && !slot.Expired;
         public void End(string reason) { Tick(); EndReason = reason ?? "Session ended"; }
     }
 }
