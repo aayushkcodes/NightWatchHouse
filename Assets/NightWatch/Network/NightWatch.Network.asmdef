@@ -1,0 +1,13 @@
+{
+  "name": "NightWatch.Network",
+  "rootNamespace": "NightWatch.Network",
+  "references": [
+    "NightWatch.Contracts",
+    "Unity.Netcode.Runtime",
+    "com.rlabrecque.steamworks.net"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "noEngineReferences": false
+}
