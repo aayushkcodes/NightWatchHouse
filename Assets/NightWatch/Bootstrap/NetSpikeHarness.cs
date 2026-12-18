@@ -17,27 +17,21 @@ namespace NightWatch.Bootstrap
     /// <summary>Disposable developer harness. Composes fixtures, never Simulation/World/Presentation.</summary>
     public sealed class NetSpikeHarness : MonoBehaviour
     {
-        private const string Channel = "NightWatch.Spike.1";
+        private const string Channel = "NightWatch.Play.1";
         private readonly Queue<string> lines = new Queue<string>();
-        private readonly Dictionary<ulong, ulong> identities = new Dictionary<ulong, ulong>();
-        private readonly Dictionary<ulong, PlayerView> retainedViews = new Dictionary<ulong, PlayerView>();
         private SteamRuntime steam;
         private SteamLobbyService lobby;
         private NetworkManager manager;
         private SteamSocketsTransport transport;
-        private RosterService roster;
-        private HostCommandGateway gateway;
-        private FakeRunAuthority authority;
-        private SpikeRunClient client;
+        private PlayHost playHost;
+        private PlayClient client;
         private SpikePacket view;
         private CommandEnvelope pending;
         private ulong localSteam;
-        private long tick, revision;
-        private double nextStep, nextSnapshot;
         private double endingAt;
         private string lobbyText = "";
         private string status = "Initializing";
-        private bool failed, ending, hostWasLost;
+        private bool failed, ending, hostWasLost, fixtureSightBlocked;
         private Vector2 scroll;
         private void Start()
         {
@@ -74,24 +68,31 @@ namespace NightWatch.Bootstrap
         private void BeginNetwork(bool hosting)
         {
             if (manager.IsListening || manager.ShutdownInProgress) { Log("Wait for network shutdown before joining"); return; }
-            hostWasLost = false; ending = false; view = null; pending = null; identities.Clear();
-            client = new SpikeRunClient(HostCommandGateway.Player(localSteam), c => SendServer(new SpikePacket { Kind = SpikeMessage.Command, Command = c }));
-            client.Subscribe(e => Log($"EVENT {e.Sequence} order={e.AuthorityOrder} tick={e.SimulationTick} {e.Kind}"));
+            hostWasLost = false; ending = false; view = null; pending = null; fixtureSightBlocked = false;
+            client = new PlayClient(HostCommandGateway.Player(localSteam), new StopwatchClock(), SendServer);
+            client.Subscribe(e => Log($"EVENT {e.Sequence} tick={e.SimulationTick} {e.Kind}"));
+            client.ActionChanged += update => Log($"ACTION {update.CommandSequence} order={update.AuthorityOrder} {update.State} {update.Reason}");
             if (hosting)
             {
-                retainedViews.Clear(); RetainFixtureView(localSteam);
-                var run = Guid.NewGuid(); roster = new RosterService(localSteam, new StopwatchClock());
-                roster.Join(localSteam, out _); authority = new FakeRunAuthority(run, 0);
-                gateway = new HostCommandGateway(authority, roster, run, 0);
-                gateway.ApplyRoster(localSteam, true); gateway.SetInitialHostPosition(localSteam, new WorldVector(1, 0, 0));
-                tick = revision = 0; nextStep = nextSnapshot = Time.realtimeSinceStartupAsDouble;
+                var run = Guid.NewGuid();
+                playHost = new PlayHost(localSteam, new StopwatchClock(), new HarnessAuthority(run), run, 0, Send,
+                    _ => new WorldVector(1, 0, 0), InFixtureBounds, CaptureFixtureFacts,
+                    (_, command) => command.Action == "Interact" && command.Target.Equals(InitialAnchors.FrontDoor) && command.Args.Count == 0);
+                playHost.MovementRejected += (steamId, reason) => Log($"MOVEMENT {steamId} {reason}");
+                playHost.AuthorityEvent += cue =>
+                {
+                    if (cue.Kind == "Fixture.IntentAccepted" && cue.AuthorityOrder.HasValue)
+                        playHost.ReportAction(cue.AuthorityOrder.Value, PlayActionState.Succeeded, PlayReason.None);
+                };
+                if (!playHost.Connect(NetworkManager.ServerClientId, localSteam, out var reason))
+                    throw new InvalidOperationException(reason);
                 transport.AllowPeer = id => lobby.IsMember(id) &&
                     SteamFriends.GetFriendRelationship(new CSteamID(id)) == EFriendRelationship.k_EFriendRelationshipFriend;
                 if (!manager.StartHost()) { lobby.MarkEnded(); lobby.Leave(); throw new InvalidOperationException("NGO StartHost failed"); }
             }
             else
             {
-                roster = null; gateway = null; authority = null;
+                playHost = null;
                 transport.TargetSteamId = lobby.OriginalHost;
                 if (!manager.StartClient()) { lobby.Leave(); throw new InvalidOperationException("NGO StartClient failed"); }
             }
@@ -103,71 +104,58 @@ namespace NightWatch.Bootstrap
         {
             ulong id = request.ClientNetworkId;
             if (id == NetworkManager.ServerClientId)
-            { identities[id] = localSteam; response.Approved = true; response.CreatePlayerObject = false; response.Pending = false; return; }
+            { response.Approved = true; response.CreatePlayerObject = false; response.Pending = false; return; }
             ulong steamId = manager.GetTransportIdFromClientId(id);
             string reason = "Not an authenticated member of this lobby";
-            bool allowed = steamId != ulong.MaxValue && lobby.IsMember(steamId) && roster.Join(steamId, out reason);
+            bool allowed = !ending && steamId != ulong.MaxValue && lobby.IsMember(steamId) &&
+                playHost.Connect(id, steamId, out reason);
             response.Approved = allowed; response.CreatePlayerObject = false; response.Pending = false;
             response.Reason = allowed ? "" : reason;
             if (!allowed) transport.SetRemoteCloseReason(steamId, reason);
-            if (allowed)
-            {
-                identities[id] = steamId; gateway.ApplyRoster(steamId, true);
-                RetainFixtureView(steamId);
-                // Static door/spawn host facts, not peer coordinates or a gameplay movement system.
-                gateway.SetInitialHostPosition(steamId, new WorldVector(1, 0, 0));
-            }
             Log("Approval " + steamId + ": " + (allowed ? "accepted" : reason));
         }
+
         private void OnConnected(ulong id)
         {
             Log("NGO connected " + id);
-            if (manager.IsServer)
-            {
-                // A fresh full view is always sent before this peer may send an interaction.
-                PublishState();
-            }
+            if (manager.IsServer) playHost?.SendFull(id);
         }
+
         private void OnDisconnected(ulong id)
         {
-            if (authority != null && identities.TryGetValue(id, out ulong steamId) && steamId != localSteam)
+            if (playHost != null && id != NetworkManager.ServerClientId && !ending)
             {
-                identities.Remove(id); roster.Disconnect(steamId); gateway.ApplyRoster(steamId, false);
-                Log("Reserved " + steamId + "; remaining shared grace " + roster.GraceRemaining.ToString("F1"));
+                playHost.Disconnect(id);
+                Log("Shared grace remaining " + playHost.Roster.GraceRemaining.ToString("F1"));
             }
-            else if (authority == null)
+            else if (playHost == null)
             {
                 string reason = manager.DisconnectReason;
                 if (string.IsNullOrWhiteSpace(reason)) reason = transport.LastDisconnectReason;
                 status = hostWasLost ? status : "Disconnected: " + (string.IsNullOrWhiteSpace(reason) ? "host unavailable or connection lost; use Reconnect" : reason);
-                Log(status); view = null;
+                Log(status); view = null; client = null;
             }
         }
+
         private void Update()
         {
             if (failed || steam == null || !steam.Initialized) return;
             try
             {
                 steam.Pump();
-                if (manager == null || !manager.IsServer || authority == null) return;
+                if (manager == null) return;
+                if (!ending && manager.IsConnectedClient) client?.Pump();
+                if (!manager.IsServer || playHost == null) return;
                 if (ending)
                 {
-                    if (Time.realtimeSinceStartupAsDouble >= endingAt) { manager.Shutdown(); lobby.Leave(); authority = null; roster = null; status = "Host ended session"; }
+                    if (Time.realtimeSinceStartupAsDouble >= endingAt)
+                    {
+                        manager.Shutdown(); lobby.Leave(); playHost = null; client = null; view = null;
+                    }
                     return;
                 }
-                roster.Tick();
-                if (roster.CanStart && roster.Start()) Log("All ready; run started");
-                double now = Time.realtimeSinceStartupAsDouble;
-                if (now >= nextStep)
-                {
-                    nextStep = now + 1.0 / ContractVersion.SimulationHz;
-                    if (!roster.Paused)
-                    {
-                        tick++; authority.Step(tick, new WorldFacts(tick, Array.Empty<PoseFact>(), Array.Empty<ReachFact>(), Array.Empty<ContactFact>()));
-                        foreach (var e in authority.DrainEvents()) Broadcast(new SpikePacket { Kind = SpikeMessage.Event, Event = e });
-                    }
-                }
-                if (now >= nextSnapshot) { nextSnapshot = now + 0.2; PublishState(); }
+                playHost.Advance();
+                if (playHost.Roster.EndReason != null) EndHost(playHost.Roster.EndReason);
             }
             catch (Exception ex) { Log("Harness error: " + ex.Message); EndHost("Host harness error; session ended"); }
         }
@@ -187,50 +175,29 @@ namespace NightWatch.Bootstrap
         {
             if (manager.IsServer)
             {
-                if (ending || !identities.TryGetValue(sender, out ulong steamId)) return;
-                if (packet.Kind == SpikeMessage.Ready) roster.SetReady(steamId, packet.Ready);
-                else if (packet.Kind == SpikeMessage.Command)
-                {
-                    string result = gateway.Admit(steamId, packet.Command);
-                    Send(sender, new SpikePacket { Kind = SpikeMessage.Receipt, Text = result });
-                    Log("COMMAND " + steamId + " seq=" + packet.Command.Sequence + " " + result);
-                }
-                else Log("Rejected client packet kind " + packet.Kind);
+                if (!ending) playHost?.Receive(sender, packet);
             }
             else if (sender == NetworkManager.ServerClientId) Apply(packet);
         }
+
         private void Apply(SpikePacket packet)
         {
-            if (packet.Kind == SpikeMessage.Snapshot)
+            if (packet.Kind == SpikeMessage.End)
             {
-                bool initial = client.ReadSnapshot() == null;
-                if (!client.Apply(packet.Snapshot)) return;
-                view = packet;
-                if (pending != null && packet.NextSequence > pending.Sequence) pending = null;
-                status = packet.Paused ? "Paused: fewer than 2 connected players" : packet.Started ? "Run active" : "Ready roster: 2 to 4 players";
-                if (initial) Log($"FULL SNAPSHOT run={packet.Snapshot.RunId} revision={packet.Snapshot.Revision} tick={packet.Snapshot.SimulationTick} watermark={packet.Snapshot.LastEventSequence} nextSeq={packet.NextSequence}");
+                hostWasLost = true; status = packet.Text; Log(status); view = null; client = null;
+                if (!manager.IsServer) manager.Shutdown();
+                return;
             }
-            else if (packet.Kind == SpikeMessage.Event) client.Deliver(packet.Event);
-            else if (packet.Kind == SpikeMessage.Receipt) Log("RECEIPT " + packet.Text);
-            else if (packet.Kind == SpikeMessage.End) { hostWasLost = true; status = packet.Text; Log(status); if (!manager.IsServer) manager.Shutdown(); view = null; }
+            if (client == null) return;
+            client.Receive(packet);
+            if (packet.Kind != SpikeMessage.PlaySnapshot || !ReferenceEquals(client.Session, packet)) return;
+            bool initial = view == null;
+            view = client.Session;
+            if (pending != null && view.NextSequence > pending.Sequence) pending = null;
+            status = view.Paused ? "Paused for reconnect" : view.Started ? "Run active" : "Ready roster: 2 to 4 players";
+            if (initial) Log($"FULL SNAPSHOT run={view.Snapshot.RunId} revision={view.Snapshot.Revision} tick={view.Snapshot.SimulationTick} watermark={view.Snapshot.LastEventSequence} nextSeq={view.NextSequence}");
         }
-        private void PublishState()
-        {
-            if (ending || !manager.IsServer || authority == null) return;
-            revision++;
-            foreach (ulong id in manager.ConnectedClientsIds.ToArray())
-            {
-                if (!identities.TryGetValue(id, out ulong steamId)) continue;
-                var s = authority.ReadSnapshot(HostCommandGateway.Player(steamId));
-                // Connection roster can change while the fixture clock is paused. Keep a separate publication revision.
-                var publicRoster = roster.Slots.Select(x => new RosterMember(HostCommandGateway.Player(x.SteamId), x.Connected,
-                    x.Expired ? "Spike.Expired" : x.Ready ? "Spike.Ready" : "Spike.Waiting")).ToArray();
-                var full = new RunSnapshot(s.Version, s.RunId, s.Epoch, revision, s.SimulationTick, s.LastEventSequence, s.Phase,
-                    s.DeadlineTick, s.Integrity, publicRoster, s.Entries, s.Stash, s.Threats, s.Private ?? retainedViews[steamId]);
-                Send(id, new SpikePacket { Kind = SpikeMessage.Snapshot, Snapshot = full, NextSequence = gateway.NextSequence(steamId),
-                    Started = roster.Started, Paused = roster.Paused, Grace = roster.GraceRemaining, Slots = roster.Slots.ToArray() });
-            }
-        }
+
         private void SendServer(SpikePacket packet)
         {
             if (!manager.IsListening || !manager.IsConnectedClient) { Log("Not connected"); return; }
@@ -242,7 +209,9 @@ namespace NightWatch.Bootstrap
             var bytes = SpikeWire.Encode(packet);
             using var writer = new FastBufferWriter(bytes.Length + 4, Allocator.Temp);
             writer.WriteValueSafe(bytes.Length); writer.WriteBytesSafe(bytes);
-            manager.CustomMessagingManager.SendNamedMessage(Channel, id, writer, NetworkDelivery.ReliableFragmentedSequenced);
+            var delivery = packet.Kind == SpikeMessage.Motion || packet.Kind == SpikeMessage.Poses
+                ? NetworkDelivery.Unreliable : NetworkDelivery.ReliableFragmentedSequenced;
+            manager.CustomMessagingManager.SendNamedMessage(Channel, id, writer, delivery);
         }
         private void Broadcast(SpikePacket packet)
         { foreach (ulong id in manager.ConnectedClientsIds.ToArray()) Send(id, packet); }
@@ -253,16 +222,20 @@ namespace NightWatch.Bootstrap
                 view.NextSequence, "Interact", InitialAnchors.FrontDoor, new Dictionary<string, string>());
             client.SendAction(pending);
         }
-        private void RetainFixtureView(ulong steamId)
+        private static bool InFixtureBounds(WorldVector point) =>
+            point.Y == 0 && Math.Abs(point.X) <= 12 && Math.Abs(point.Z) <= 12;
+
+        private WorldFacts CaptureFixtureFacts(long tick, IReadOnlyList<PoseFact> poses)
         {
-            // A visible per-player marker retained by the host through disconnects. No item rules.
-            if (!retainedViews.ContainsKey(steamId)) retainedViews.Add(steamId, new PlayerView(HostCommandGateway.Player(steamId),
-                new[] { new ItemStack("Fixture.ReconnectMarker", 1) }, 1, false, "Fixture.Marker:" + Guid.NewGuid().ToString("N")));
+            var reach = poses.Select(pose => new ReachFact(pose.Player, InitialAnchors.FrontDoor,
+                pose.Position.X * pose.Position.X + pose.Position.Z * pose.Position.Z <= 4, !fixtureSightBlocked)).ToArray();
+            return new WorldFacts(tick, poses, reach, Array.Empty<ContactFact>());
         }
+
         private void EndHost(string reason)
         {
             if (manager == null || !manager.IsServer || ending) return;
-            ending = true; roster.End(reason); lobby.MarkEnded();
+            ending = true; playHost?.Roster.End(reason); lobby.MarkEnded();
             Broadcast(new SpikePacket { Kind = SpikeMessage.End, Text = reason });
             status = reason; endingAt = Time.realtimeSinceStartupAsDouble + 0.5;
         }
@@ -276,8 +249,8 @@ namespace NightWatch.Bootstrap
             float scale = Mathf.Max(0.4f, Mathf.Min(Screen.width / 1100f, Screen.height / 800f));
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             GUILayout.BeginArea(new Rect(16, 16, 1060, 760), GUI.skin.box);
-            GUILayout.Label("NIGHT WATCH HOUSE / STEAM NETWORK SPIKE / App 480");
-            GUILayout.Label(status); GUILayout.Label("Fixture acknowledgement only. No gameplay rules or voice.");
+            GUILayout.Label("NIGHT WATCH HOUSE / AUTHORITATIVE PLAY / App 480");
+            GUILayout.Label(status); GUILayout.Label("Front door fixture · move beyond 2 m to test reach");
             GUI.enabled = !failed && lobby != null && manager != null && !ending;
             GUILayout.BeginHorizontal();
             bool available = GUI.enabled;
@@ -294,6 +267,9 @@ namespace NightWatch.Bootstrap
             if (GUILayout.Button("Ready", GUILayout.Height(34))) SendServer(new SpikePacket { Kind = SpikeMessage.Ready, Ready = true });
             GUI.enabled = view != null && view.Started && !view.Paused && !ending;
             if (GUILayout.Button("Interact / retry pending", GUILayout.Height(34))) Interact();
+            if (GUILayout.Button("Move -X", GUILayout.Height(34))) client.SetMovement(new WorldVector(-1, 0, 0));
+            if (GUILayout.Button("Stop", GUILayout.Height(34))) client.SetMovement(default);
+            if (GUILayout.Button("Move +X", GUILayout.Height(34))) client.SetMovement(new WorldVector(1, 0, 0));
             GUI.enabled = manager != null && manager.IsListening && !ending;
             if (GUILayout.Button("Drop connection", GUILayout.Height(34)))
             { if (manager.IsServer) EndHost("Host exited; session ended (no host migration)"); else { manager.Shutdown(); view = null; Log("Local drop; click Reconnect within shared grace"); } }
@@ -308,19 +284,15 @@ namespace NightWatch.Bootstrap
                 GUILayout.Label($"Shared reconnect budget: {view.Grace:F1}s / next command: {view.NextSequence} / tick: {view.Snapshot.SimulationTick}");
                 if (view.Snapshot.Private != null) GUILayout.Label("Retained private marker: " + view.Snapshot.Private.PrivateResult);
                 if (!manager.IsServer && manager.IsConnectedClient) GUILayout.Label("Steam socket RTT: " + transport.GetCurrentRtt(0) + " ms");
-                foreach (var slot in view.Slots) GUILayout.Label($"{slot.SteamId}   connected={slot.Connected}   ready={slot.Ready}   expired={slot.Expired}");
-            }
-            if (manager != null && manager.IsServer && roster != null)
-            {
-                GUILayout.Label("Host-only range fixture controls:");
-                GUILayout.BeginHorizontal();
-                foreach (var slot in roster.Slots.Where(x => x.Connected))
+                foreach (var slot in view.Slots)
                 {
-                    if (GUILayout.Button(slot.SteamId + " near")) gateway.SetHostPosition(slot.SteamId, new WorldVector(1, 0, 0));
-                    if (GUILayout.Button("far")) gateway.SetHostPosition(slot.SteamId, new WorldVector(10, 0, 0));
+                    var player = HostCommandGateway.Player(slot.SteamId);
+                    string position = slot.Connected && client.TryReadPose(player, out var corrected) ? $"   x={corrected.X:F2} m" : "";
+                    GUILayout.Label($"{slot.SteamId}   connected={slot.Connected}   ready={slot.Ready}   expired={slot.Expired}{position}");
                 }
-                GUILayout.EndHorizontal();
             }
+            if (manager != null && manager.IsServer && playHost != null)
+                fixtureSightBlocked = GUILayout.Toggle(fixtureSightBlocked, "Block host front door line of sight");
             scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(420)); foreach (string line in lines) GUILayout.Label(line); GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -345,6 +317,36 @@ namespace NightWatch.Bootstrap
                 Destroy(manager.gameObject); manager = null;
             }
             lobby?.Dispose(); lobby = null; steam?.Dispose(); steam = null;
+        }
+
+        private sealed class HarnessAuthority : IRunAuthority
+        {
+            private readonly FakeRunAuthority fixture;
+            private readonly Dictionary<PlayerId, PlayerView> markers = new Dictionary<PlayerId, PlayerView>();
+
+            public HarnessAuthority(Guid run) => fixture = new FakeRunAuthority(run, 0);
+
+            public void Enqueue(AcceptedIntent intent) => fixture.Enqueue(intent);
+
+            public void ApplyRoster(RosterEvent update)
+            {
+                fixture.ApplyRoster(update);
+                if (update.Connected && !markers.ContainsKey(update.Player))
+                    markers.Add(update.Player, new PlayerView(update.Player, new[] { new ItemStack("Fixture.ReconnectMarker", 1) },
+                        1, false, "Fixture.Marker:" + Guid.NewGuid().ToString("N")));
+            }
+
+            public void Step(long simulationTick, WorldFacts facts) => fixture.Step(simulationTick, facts);
+            public IReadOnlyList<RunEvent> DrainEvents() => fixture.DrainEvents();
+
+            public RunSnapshot ReadSnapshot(PlayerId player)
+            {
+                var source = fixture.ReadSnapshot(player);
+                markers.TryGetValue(player, out var marker);
+                return new RunSnapshot(source.Version, source.RunId, source.Epoch, source.Revision, source.SimulationTick,
+                    source.LastEventSequence, source.Phase, source.DeadlineTick, source.Integrity, source.Roster,
+                    source.Entries, source.Stash, source.Threats, marker);
+            }
         }
     }
 }

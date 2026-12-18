@@ -7,7 +7,11 @@ using NightWatch.Network.Roster;
 
 namespace NightWatch.Network.Replication
 {
-    public enum SpikeMessage : byte { Ready = 1, Command = 2, Snapshot = 3, Event = 4, Receipt = 5, End = 6 }
+    public enum SpikeMessage : byte
+    {
+        Ready = 1, Command, Snapshot, Event, Receipt, End,
+        PlaySnapshot, PlayEvent, Motion, Poses, Sync
+    }
     public sealed class SpikePacket
     {
         public SpikeMessage Kind;
@@ -20,6 +24,14 @@ namespace NightWatch.Network.Replication
         public double Grace;
         public RosterSlot[] Slots = Array.Empty<RosterSlot>();
         public string Text = "";
+        public bool Full;
+        public Guid Run;
+        public long Epoch, Cursor;
+        public double HostSeconds;
+        public WorldVector Input;
+        public PoseFact[] Poses = Array.Empty<PoseFact>();
+        public ActionFeedback Feedback;
+        public ActionFeedback[] RecentFeedback = Array.Empty<ActionFeedback>();
     }
     /// <summary>Explicit bounded binary codec. No reflection serializer or peer-supplied identity.</summary>
     public static class SpikeWire
@@ -39,12 +51,35 @@ namespace NightWatch.Network.Replication
                     Text(w, c.Action); Text(w, c.Target.Value); Count(w, c.Args.Count);
                     foreach (var pair in c.Args) { Text(w, pair.Key); Text(w, pair.Value); } break;
                 case SpikeMessage.Event:
-                    var e = p.Event; Header(w, e.Version, e.RunId, e.Epoch); w.Write(e.Sequence); w.Write(e.SimulationTick);
-                    Text(w, e.Kind); Text(w, e.Target.Value ?? ""); Optional(w, e.AuthorityOrder); break;
+                case SpikeMessage.PlayEvent:
+                    WriteEvent(w, p.Event);
+                    if (p.Kind == SpikeMessage.PlayEvent)
+                    {
+                        w.Write(p.Feedback != null);
+                        if (p.Feedback != null) WriteFeedback(w, p.Feedback);
+                    }
+                    break;
                 case SpikeMessage.Snapshot:
+                case SpikeMessage.PlaySnapshot:
                     WriteSnapshot(w, p.Snapshot); w.Write(p.NextSequence); w.Write(p.Started); w.Write(p.Paused); w.Write(p.Grace);
                     Count(w, p.Slots.Length);
                     foreach (var slot in p.Slots) { w.Write(slot.SteamId); w.Write(slot.Connected); w.Write(slot.Ready); w.Write(slot.Expired); }
+                    if (p.Kind == SpikeMessage.PlaySnapshot)
+                    {
+                        w.Write(p.Full); Count(w, p.RecentFeedback.Length);
+                        foreach (var feedback in p.RecentFeedback) WriteFeedback(w, feedback);
+                    }
+                    break;
+                case SpikeMessage.Motion:
+                    WritePlayHeader(w, p); Vector(w, p.Input);
+                    break;
+                case SpikeMessage.Poses:
+                    WritePlayHeader(w, p); w.Write(p.HostSeconds); Count(w, p.Poses.Length);
+                    foreach (var pose in p.Poses) { Text(w, pose.Player.Value); Vector(w, pose.Position); Vector(w, pose.Forward); }
+                    break;
+                case SpikeMessage.Sync:
+                    w.Write(p.Full);
+                    if (!p.Full) WritePlayHeader(w, p);
                     break;
                 case SpikeMessage.Receipt: case SpikeMessage.End: Text(w, p.Text); break;
                 default: throw new InvalidDataException("Unknown packet kind");
@@ -62,19 +97,57 @@ namespace NightWatch.Network.Replication
             {
                 case SpikeMessage.Ready: p.Ready = r.ReadBoolean(); break;
                 case SpikeMessage.Command:
-                    ReadHeader(r, out var v, out var run, out var epoch); long sequence = r.ReadInt64();
+                    ReadHeader(r, out var v, out var run, out var epoch, checkVersion: false);
+                    long sequence = r.ReadInt64();
                     string action = Text(r), target = Text(r); int n = Count(r, 8); var args = new Dictionary<string, string>();
                     for (int i = 0; i < n; i++) args.Add(Text(r), Text(r));
                     p.Command = new CommandEnvelope(v, run, epoch, sequence, action, new LocationId(target), args); break;
                 case SpikeMessage.Event:
-                    ReadHeader(r, out v, out run, out epoch); sequence = r.ReadInt64(); long tick = r.ReadInt64();
-                    string kind = Text(r); target = Text(r);
-                    p.Event = new RunEvent(v, run, epoch, sequence, tick, kind, Location(target), Optional(r)); break;
+                case SpikeMessage.PlayEvent:
+                    p.Event = ReadEvent(r);
+                    if (p.Kind == SpikeMessage.PlayEvent && r.ReadBoolean())
+                    {
+                        p.Feedback = ReadFeedback(r);
+                        if (p.Feedback.Revision != p.Event.Sequence || p.Feedback.AuthorityOrder != p.Event.AuthorityOrder ||
+                            !p.Feedback.Target.Equals(p.Event.Target)) throw new InvalidDataException("Mismatched action feedback");
+                    }
+                    break;
                 case SpikeMessage.Snapshot:
+                case SpikeMessage.PlaySnapshot:
                     p.Snapshot = ReadSnapshot(r); p.NextSequence = r.ReadInt64(); p.Started = r.ReadBoolean(); p.Paused = r.ReadBoolean(); p.Grace = r.ReadDouble();
                     if (p.NextSequence < 1 || !double.IsFinite(p.Grace) || p.Grace < 0 || p.Grace > 60) throw new InvalidDataException("Invalid session state");
                     n = Count(r, 4); p.Slots = new RosterSlot[n];
                     for (int i = 0; i < n; i++) p.Slots[i] = new RosterSlot { SteamId = r.ReadUInt64(), Connected = r.ReadBoolean(), Ready = r.ReadBoolean(), Expired = r.ReadBoolean() };
+                    if (p.Kind == SpikeMessage.PlaySnapshot)
+                    {
+                        p.Full = r.ReadBoolean();
+                        p.RecentFeedback = new ActionFeedback[Count(r, p.Full ? PlayHost.FeedbackLimit : 0)];
+                        for (int i = 0; i < p.RecentFeedback.Length; i++)
+                        {
+                            var feedback = ReadFeedback(r);
+                            if (feedback.Revision > p.Snapshot.LastEventSequence) throw new InvalidDataException("Feedback exceeds checkpoint");
+                            p.RecentFeedback[i] = feedback;
+                        }
+                    }
+                    break;
+                case SpikeMessage.Motion:
+                    ReadPlayHeader(r, p, 1); p.Input = Vector(r);
+                    break;
+                case SpikeMessage.Poses:
+                    ReadPlayHeader(r, p, 1); p.HostSeconds = r.ReadDouble();
+                    if (!double.IsFinite(p.HostSeconds) || p.HostSeconds < 0) throw new InvalidDataException("Invalid pose clock");
+                    p.Poses = new PoseFact[Count(r, 4)];
+                    var players = new HashSet<PlayerId>();
+                    for (int i = 0; i < p.Poses.Length; i++)
+                    {
+                        var player = new PlayerId(Text(r));
+                        if (!players.Add(player)) throw new InvalidDataException("Duplicate pose sender");
+                        p.Poses[i] = new PoseFact(player, Vector(r), Vector(r));
+                    }
+                    break;
+                case SpikeMessage.Sync:
+                    p.Full = r.ReadBoolean();
+                    if (!p.Full) ReadPlayHeader(r, p, 0);
                     break;
                 case SpikeMessage.Receipt: case SpikeMessage.End: p.Text = Text(r); break;
                 default: throw new InvalidDataException("Unknown packet kind");
@@ -82,6 +155,60 @@ namespace NightWatch.Network.Replication
             if (stream.Position != stream.Length) throw new InvalidDataException("Trailing packet bytes");
             return p;
         }
+        private static void WriteEvent(BinaryWriter w, RunEvent cue)
+        {
+            Header(w, cue.Version, cue.RunId, cue.Epoch);
+            w.Write(cue.Sequence); w.Write(cue.SimulationTick); Text(w, cue.Kind);
+            Text(w, cue.Target.Value ?? ""); Optional(w, cue.AuthorityOrder);
+        }
+
+        private static RunEvent ReadEvent(BinaryReader r)
+        {
+            ReadHeader(r, out var version, out var run, out var epoch);
+            long sequence = r.ReadInt64(), tick = r.ReadInt64();
+            if (sequence < 1 || tick < 0) throw new InvalidDataException("Invalid event counters");
+            return new RunEvent(version, run, epoch, sequence, tick, Text(r), Location(Text(r)), Optional(r));
+        }
+
+        private static void WriteFeedback(BinaryWriter w, ActionFeedback feedback)
+        {
+            w.Write(feedback.Revision);
+            Header(w, feedback.CommandVersion, feedback.CommandRun, feedback.CommandEpoch);
+            w.Write(feedback.CommandSequence); Optional(w, feedback.AuthorityOrder);
+            Text(w, feedback.Target.Value ?? ""); w.Write((byte)feedback.State); w.Write((byte)feedback.Reason);
+        }
+
+        private static ActionFeedback ReadFeedback(BinaryReader r)
+        {
+            long revision = r.ReadInt64();
+            ReadHeader(r, out var version, out var run, out var epoch, checkVersion: false);
+            long sequence = r.ReadInt64();
+            long? order = Optional(r);
+            var target = Location(Text(r));
+            var state = (PlayActionState)r.ReadByte();
+            var reason = (PlayReason)r.ReadByte();
+            if (revision < 1 || sequence < 1 || order < 1 ||
+                !Enum.IsDefined(typeof(PlayActionState), state) || !Enum.IsDefined(typeof(PlayReason), reason))
+                throw new InvalidDataException("Invalid action feedback");
+            return new ActionFeedback(revision, version, run, epoch, sequence, order, target, state, reason);
+        }
+
+        private static void WritePlayHeader(BinaryWriter w, SpikePacket p)
+        {
+            Header(w, ContractVersion.Current, p.Run, p.Epoch);
+            w.Write(p.Cursor);
+        }
+
+        private static void ReadPlayHeader(BinaryReader r, SpikePacket p, long minimum)
+        {
+            ReadHeader(r, out _, out p.Run, out p.Epoch);
+            p.Cursor = r.ReadInt64();
+            if (p.Cursor < minimum) throw new InvalidDataException("Invalid stream sequence");
+        }
+
+        private static void Vector(BinaryWriter w, WorldVector value)
+        { w.Write(value.X); w.Write(value.Y); w.Write(value.Z); }
+        private static WorldVector Vector(BinaryReader r) => new WorldVector(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
         private static void WriteSnapshot(BinaryWriter w, RunSnapshot s)
         {
             Header(w, s.Version, s.RunId, s.Epoch); w.Write(s.Revision); w.Write(s.SimulationTick); w.Write(s.LastEventSequence);
@@ -109,11 +236,12 @@ namespace NightWatch.Network.Replication
             return new RunSnapshot(v, run, epoch, revision, tick, watermark, phase, deadline, integrity, roster, entries, stash, threats, view);
         }
         private static void Header(BinaryWriter w, int v, Guid run, long epoch) { w.Write(v); w.Write(run.ToByteArray()); w.Write(epoch); }
-        private static void ReadHeader(BinaryReader r, out int v, out Guid run, out long epoch)
+        private static void ReadHeader(BinaryReader r, out int v, out Guid run, out long epoch, bool checkVersion = true)
         {
             v = r.ReadInt32(); var id = r.ReadBytes(16); if (id.Length != 16) throw new EndOfStreamException();
             run = new Guid(id); epoch = r.ReadInt64();
-            if (v != ContractVersion.Current || run == Guid.Empty || epoch < 0) throw new InvalidDataException("Invalid contract stream");
+            if (v < 1 || (checkVersion && v != ContractVersion.Current) || run == Guid.Empty || epoch < 0)
+                throw new InvalidDataException("Invalid contract stream");
         }
         private static LocationId Location(string value) => value.Length == 0 ? default : new LocationId(value);
         private static void Items(BinaryWriter w, IReadOnlyList<ItemStack> items) { Count(w, items.Count); foreach (var x in items) { Text(w, x.Item); w.Write(x.Count); } }
